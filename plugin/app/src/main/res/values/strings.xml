@@ -1,0 +1,7 @@
+<resources>
+    <string name="plugin_description">Wallpapers from the MV Wallpapers collection on GitHub. Shows every wallpaper once in random order, then reshuffles.</string>
+    <string name="manifest_url">https://raw.githubusercontent.com/markoman013/mv-walls/main/manifest.json</string>
+
+    <string name="projectivy_not_installed">Warning, this plugin requires Projectivy Launcher which does not seem to be installed.</string>
+    <string name="settings">Settings</string>
+</resources>

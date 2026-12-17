@@ -1,0 +1,80 @@
+name: Build credits
+
+# Looks up every wallpaper at its source (Wikimedia Commons, Met, NGA, SMK, ESA, NASA) and writes
+# .github/credits/ (credits.json, credits-unresolved.txt) and CREDITS.md. Only new or unresolved photos are looked up,
+# unless "recheck" is ticked.
+
+on:
+  workflow_dispatch:
+    inputs:
+      recheck:
+        description: Look up every photo again (not just new or unresolved ones)
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - "scripts/credits.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: credits
+  cancel-in-progress: false
+
+jobs:
+  credits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            manifest.json
+            wallpapers
+            scripts
+            .github/credits
+            CREDITS.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet Pillow
+      - name: NGA open data
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/NationalGalleryOfArt/opendata nga
+          git -C nga sparse-checkout set data
+      - name: Look up sources (in passes, saving after each so nothing is lost)
+        env:
+          RECHECK: ${{ inputs.recheck || 'false' }}
+          RUN_SECONDS: "2400"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for pass in 1 2 3 4 5 6 7; do
+            echo "::group::Pass $pass"
+            python scripts/credits.py
+            echo "::endgroup::"
+            RECHECK=false
+            git add .github/credits CREDITS.md
+            if ! git diff --cached --quiet; then
+              SAVED=$(mktemp -d); cp .github/credits/* "$SAVED"/
+              git commit -q -m "Update credits (pass $pass) [skip ci]"
+              for i in 1 2 3 4 5; do
+                if git pull -q --rebase origin main; then
+                  git push -q origin HEAD:main && break
+                else
+                  # Another run saved at the same time: take main, then merge both runs' results.
+                  git rebase --abort || true
+                  git reset -q --hard origin/main
+                  python scripts/credits.py --merge "$SAVED"
+                  git add .github/credits CREDITS.md
+                  git commit -q -m "Update credits (pass $pass, merged) [skip ci]" || true
+                  git push -q origin HEAD:main && break
+                fi
+                sleep 10
+              done
+            fi
+            [ "$(cat .credits-left)" = "0" ] && break
+          done

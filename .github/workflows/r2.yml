@@ -1,0 +1,52 @@
+name: Sync previews to Cloudflare R2
+
+# Full photos are uploaded, moved and deleted on R2 by "Process wallpapers" (git keeps only the
+# small previews). This copies those previews to the thumbnail bucket the app's grid loads from
+# (and to the photo bucket's thumbs/ folder as a fallback). It never touches the full photos.
+
+on:
+  workflow_run:
+    workflows: ["Process wallpapers"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r2
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2: ${{ secrets.R2_ENDPOINT }}
+      WARN_GB: "8"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: wallpapers
+          sparse-checkout-cone-mode: false
+
+      - name: Previews to the thumbnail buckets
+        run: |
+          for dest in "s3://mv-walls-thumbs/thumbs" "s3://mv-walls/thumbs"; do
+            aws s3 sync wallpapers "$dest" --endpoint-url "$R2" --delete --size-only \
+              --only-show-errors --cache-control "public, max-age=31536000, immutable"
+          done
+
+      - name: Storage check
+        run: |
+          aws s3 ls s3://mv-walls/ --recursive --summarize --endpoint-url "$R2" | tail -2 > total.txt
+          BYTES=$(awk '/Total Size/ {print $3}' total.txt)
+          GB=$(awk "BEGIN {printf \"%.2f\", $BYTES/1073741824}")
+          echo "R2 photo bucket: $GB GB of 10 GB free (photos, previews and the 30-day deleted/ folder)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if awk "BEGIN {exit !($GB >= $WARN_GB)}"; then
+            echo "::warning::R2 is at $GB GB, past the $WARN_GB GB warning line (free tier 10 GB). New uploads stop at 9 GB."
+          fi
