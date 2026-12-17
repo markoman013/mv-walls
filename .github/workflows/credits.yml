@@ -11,6 +11,10 @@ on:
         description: Look up every photo again (not just new or unresolved ones)
         type: boolean
         default: false
+      second_pass:
+        description: Second, deeper pass over the photos the first pass couldn't trace
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -48,6 +52,7 @@ jobs:
       - name: Look up sources (in passes, saving after each so nothing is lost)
         env:
           RECHECK: ${{ inputs.recheck || 'false' }}
+          SECOND_PASS: ${{ inputs.second_pass || 'false' }}
           RUN_SECONDS: "2400"
         run: |
           git config user.name "github-actions[bot]"
