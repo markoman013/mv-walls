@@ -5525,6 +5525,15 @@
 "title": "Carl Rasmussen - Midnatsstemning ved den grønlandske kyst - KMS993 - Statens Museum for Kunst",
 "url": "https://commons.wikimedia.org/wiki/File:Carl_Rasmussen_-_Midnatsstemning_ved_den_gr%C3%B8nlandske_kyst_-_KMS993_-_Statens_Museum_for_Kunst.jpg"
 },
+"wallpapers/art/monks-praying-by-the-sea--alessandro-magnasco.jpg": {
+"by": "Alessandro Magnasco; Antonio Francesco Peruzzini",
+"how": "image 0.86 + author (pass 2)",
+"lic": "Public domain",
+"lic_url": "",
+"src": "Wikimedia Commons",
+"title": "Alessandro Magnasco; Antonio Francesco Peruzzini - Monks Praying in a Grotto - 83.6.3 - Minneapolis Institute of Arts",
+"url": "https://commons.wikimedia.org/wiki/File:Alessandro_Magnasco;_Antonio_Francesco_Peruzzini_-_Monks_Praying_in_a_Grotto_-_83.6.3_-_Minneapolis_Institute_of_Arts.jpg"
+},
 "wallpapers/art/mons-klint--louis-gurlitt.jpg": {
 "by": "Louis Gurlitt",
 "how": "image 1.00",
@@ -5533,6 +5542,15 @@
 "src": "Wikimedia Commons",
 "title": "Louis gurlitt møns klint",
 "url": "https://commons.wikimedia.org/wiki/File:Louis_gurlitt_m%C3%B8ns_klint.jpg"
+},
+"wallpapers/art/monte-circeo-from-terracina--jorgen-sonne.jpg": {
+"by": "Jørgen Sonne",
+"how": "image 0.98 (pass 2)",
+"lic": "Public domain",
+"lic_url": "",
+"src": "Wikimedia Commons",
+"title": "Jørgen V. Sonne - Monte Circeo Seen from the District of Terracina - KMS3833 - Statens Museum for Kunst",
+"url": "https://commons.wikimedia.org/wiki/File:J%C3%B8rgen_V._Sonne_-_Monte_Circeo_Seen_from_the_District_of_Terracina_-_KMS3833_-_Statens_Museum_for_Kunst.jpg"
 },
 "wallpapers/art/moonlight--claude-joseph-vernet.jpg": {
 "by": "Claude-Joseph Vernet",
@@ -5596,6 +5614,15 @@
 "src": "National Gallery of Art, Washington",
 "title": "Mount Tom",
 "url": "https://www.nga.gov/collection/art-object-page.126137.html"
+},
+"wallpapers/art/mountain-landscape--joos-de-momper.jpg": {
+"by": "Herman Naiwinx / Willem Schellinks",
+"how": "image 0.84 + title (pass 2)",
+"lic": "Public domain",
+"lic_url": "",
+"src": "Wikimedia Commons",
+"title": "Mountain Landscape with River and Wagon by Herman Nauwincx and Willem Schellinks",
+"url": "https://commons.wikimedia.org/wiki/File:Mountain_Landscape_with_River_and_Wagon_by_Herman_Nauwincx_and_Willem_Schellinks.JPG"
 },
 "wallpapers/art/mountain-landscape-at-sunset--jean-honore-fragonard.jpg": {
 "by": "Jean Honoré Fragonard",
@@ -5677,6 +5704,15 @@
 "src": "National Gallery of Art, Washington",
 "title": "Niagara",
 "url": "https://www.nga.gov/collection/art-object-page.166436.html"
+},
+"wallpapers/art/norwegian-coast--c-f-sorensen.jpg": {
+"by": "Brian Suda from Reykjavík, Ísland",
+"how": "image 0.80 + title (pass 2)",
+"lic": "CC BY-SA 2.0",
+"lic_url": "https://creativecommons.org/licenses/by-sa/2.0",
+"src": "Wikimedia Commons",
+"title": "Norwegian Coast Guard vessel's working boat",
+"url": "https://commons.wikimedia.org/wiki/File:Norwegian_Coast_Guard_vessel%27s_working_boat.jpg"
 },
 "wallpapers/art/nymphenburg-palace-munich--bernardo-bellotto.jpg": {
 "by": "Bernardo Bellotto",
@@ -5984,6 +6020,24 @@
 "title": "Aert van der Neer - River Landscape in Moonlight - KMSsp447 - Statens Museum for Kunst",
 "url": "https://commons.wikimedia.org/wiki/File:Aert_van_der_Neer_-_River_Landscape_in_Moonlight_-_KMSsp447_-_Statens_Museum_for_Kunst.jpg"
 },
+"wallpapers/art/river-landscape-with-sailboats--salomon-van-ruysdael.jpg": {
+"by": "Salomon van Ruysdael",
+"how": "title + author + image 0.65 (pass 2)",
+"lic": "PDM-owner",
+"lic_url": "",
+"src": "Wikimedia Commons",
+"title": "River Landscape with Ferry (SM 100)",
+"url": "https://commons.wikimedia.org/wiki/File:River_Landscape_with_Ferry_(SM_100).png"
+},
+"wallpapers/art/river-landscape-with-shepherds--claude-lorrain.jpg": {
+"by": "Salomon Jacobsz van Ruysdael (Holland, circa 1602-1670)",
+"how": "image 0.81 + title (pass 2)",
+"lic": "Public domain",
+"lic_url": "",
+"src": "Wikimedia Commons",
+"title": "River Landscape with a Ferry LACMA M.2009.106.13",
+"url": "https://commons.wikimedia.org/wiki/File:River_Landscape_with_a_Ferry_LACMA_M.2009.106.13.jpg"
+},
 "wallpapers/art/river-scene-with-windmill-and-boats-evening--anthonie-van-borssom.jpg": {
 "by": "Anthonie van Borssom",
 "how": "image 1.00",
@@ -5992,6 +6046,15 @@
 "src": "National Gallery of Art, Washington",
 "title": "River Scene with Windmill and Boats, Evening",
 "url": "https://www.nga.gov/collection/art-object-page.106339.html"
+},
+"wallpapers/art/rocky-landscape-in-blekinge--f-c-kiaerskou.jpg": {
+"by": "Ermels, Johann Franciscus Johann Franz Ermels",
+"how": "image 0.81 + title (pass 2)",
+"lic": "PDM-owner",
+"lic_url": "",
+"src": "Wikimedia Commons",
+"title": "Rocky Landscape in the Evening Light (SM 664)",
+"url": "https://commons.wikimedia.org/wiki/File:Rocky_Landscape_in_the_Evening_Light_(SM_664).png"
 },
 "wallpapers/art/rosenborg-castle-from-the-garden--henrich-christian-from.jpg": {
 "by": "Henrich Christian From",
@@ -6101,6 +6164,15 @@
 "title": "Seascape (Gravelines)",
 "url": "https://www.nga.gov/collection/art-object-page.157929.html"
 },
+"wallpapers/art/seascape-with-a-wreck--j-c-dahl.jpg": {
+"by": "William Trost Richards",
+"how": "image 0.83 + title (pass 2)",
+"lic": "CC0",
+"lic_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+"src": "Wikimedia Commons",
+"title": "Seascape with an Approaching Storm (from Sketchbook VII) MET 257783",
+"url": "https://commons.wikimedia.org/wiki/File:Seascape_with_an_Approaching_Storm_(from_Sketchbook_VII)_MET_257783.jpg"
+},
 "wallpapers/art/second-beach-newport--worthington-whittredge.jpg": {
 "by": "Worthington Whittredge",
 "how": "image 1.00",
@@ -6146,6 +6218,15 @@
 "title": "Ships in Distress off a Rocky Coast",
 "url": "https://www.nga.gov/collection/art-object-page.65898.html"
 },
+"wallpapers/art/ships-off-the-coast-after-a-shower--carl-neumann.jpg": {
+"by": "Vilhelm Arnesen",
+"how": "image 0.84 + title (pass 2)",
+"lic": "Public domain",
+"lic_url": "",
+"src": "Wikimedia Commons",
+"title": "Ships off the coast of Gilleleje, Sealand Vilhelm Carl Ferdinand Arnesen (1903)",
+"url": "https://commons.wikimedia.org/wiki/File:Ships_off_the_coast_of_Gilleleje,_Sealand_Vilhelm_Carl_Ferdinand_Arnesen_(1903).jpg"
+},
 "wallpapers/art/ships-sailing-in-the-sound--adolph-friedrich-vollmer.jpg": {
 "by": "Adolph Friedrich Vollmer",
 "how": "image 1.00",
@@ -6154,6 +6235,15 @@
 "src": "Wikimedia Commons",
 "title": "Adolph Friedrich Vollmer - Ships Sailing and Beating up against the Wind in the Sound - KMS213 - Statens Museum for Kunst",
 "url": "https://commons.wikimedia.org/wiki/File:Adolph_Friedrich_Vollmer_-_Ships_Sailing_and_Beating_up_against_the_Wind_in_the_Sound_-_KMS213_-_Statens_Museum_for_Kunst.jpg"
+},
+"wallpapers/art/showery-weather-near-jaegerspris--j-bentzen-bilkvist.jpg": {
+"by": "Richard Webb",
+"how": "image 0.90 + title (pass 2)",
+"lic": "CC BY-SA 2.0",
+"lic_url": "https://creativecommons.org/licenses/by-sa/2.0",
+"src": "Wikimedia Commons",
+"title": "Showery weather near Hume - geograph.org.uk - 369938",
+"url": "https://commons.wikimedia.org/wiki/File:Showery_weather_near_Hume_-_geograph.org.uk_-_369938.jpg"
 },
 "wallpapers/art/siberian-dogs-in-the-snow--franz-marc.jpg": {
 "by": "Franz Marc",
@@ -6190,6 +6280,15 @@
 "src": "National Gallery of Art, Washington",
 "title": "Skating on the Frozen Amstel River",
 "url": "https://www.nga.gov/collection/art-object-page.150754.html"
+},
+"wallpapers/art/slopes-on-the-south-side-of-refsnaes--johan-thomas-lundbye.jpg": {
+"by": "ian shiell",
+"how": "image 0.87 + title (pass 2)",
+"lic": "CC BY-SA 2.0",
+"lic_url": "https://creativecommons.org/licenses/by-sa/2.0",
+"src": "Wikimedia Commons",
+"title": "Slopes on the south-east end of Beinn Ceitlein near Glen Etive - geograph.org.uk - 2933018",
+"url": "https://commons.wikimedia.org/wiki/File:Slopes_on_the_south-east_end_of_Beinn_Ceitlein_near_Glen_Etive_-_geograph.org.uk_-_2933018.jpg"
 },
 "wallpapers/art/solitude--richard-wilson.jpg": {
 "by": "Richard Wilson",
@@ -6353,6 +6452,15 @@
 "title": "P.C. Skovgaard - Summer Afternoon with a Passing Shower. The Deer Park in Jægersborg North of Copenhagen - KMS1075 - Statens Museum for Kunst",
 "url": "https://commons.wikimedia.org/wiki/File:P.C._Skovgaard_-_Summer_Afternoon_with_a_Passing_Shower._The_Deer_Park_in_J%C3%A6gersborg_North_of_Copenhagen_-_KMS1075_-_Statens_Museum_for_Kunst.jpg"
 },
+"wallpapers/art/summer-evening-on-skagen-beach--peder-severin-kroyer.jpg": {
+"by": "Peder Severin Krøyer",
+"how": "image 0.87 + title (pass 2)",
+"lic": "Public domain",
+"lic_url": "",
+"src": "Wikimedia Commons",
+"title": "Peder Severin Krøyer - Summer evening on the beach at Skagen. The painter and his wife. - Google Art Project",
+"url": "https://commons.wikimedia.org/wiki/File:Peder_Severin_Kr%C3%B8yer_-_Summer_evening_on_the_beach_at_Skagen._The_painter_and_his_wife._-_Google_Art_Project.jpg"
+},
 "wallpapers/art/sunlight--theodore-rousseau.jpg": {
 "by": "Théodore Rousseau",
 "how": "image 1.00",
@@ -6461,6 +6569,15 @@
 "title": "The Afternoon Meal (La Merienda)",
 "url": "https://www.metmuseum.org/art/collection/search/437053"
 },
+"wallpapers/art/the-annunciation--botticelli.jpg": {
+"by": "Sandro Botticelli",
+"how": "image 0.99 (pass 2)",
+"lic": "CC0",
+"lic_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+"src": "Wikimedia Commons",
+"title": "The Annunciation MET 0126",
+"url": "https://commons.wikimedia.org/wiki/File:The_Annunciation_MET_0126.jpg"
+},
 "wallpapers/art/the-annunciation-with-saint-francis-and-saint-louis-of-toulo--cosme-tura.jpg": {
 "by": "Cosmè Tura",
 "how": "image 0.99",
@@ -6568,6 +6685,15 @@
 "src": "National Gallery of Art, Washington",
 "title": "The Biglin Brothers Racing",
 "url": "https://www.nga.gov/collection/art-object-page.42848.html"
+},
+"wallpapers/art/the-bucentaur-returning-to-the-doges-palace--canaletto.jpg": {
+"by": "Giovanni Antonio Canal",
+"how": "image 0.93 (pass 2)",
+"lic": "Public domain",
+"lic_url": "",
+"src": "Wikimedia Commons",
+"title": "Giovanni Antonio Canal, il Canaletto - The Bucintore Returning to the Molo on Ascension Day - WGA03922",
+"url": "https://commons.wikimedia.org/wiki/File:Giovanni_Antonio_Canal,_il_Canaletto_-_The_Bucintore_Returning_to_the_Molo_on_Ascension_Day_-_WGA03922.jpg"
 },
 "wallpapers/art/the-bullfight--eugenio-lucas-villamil.jpg": {
 "by": "Eugenio Lucas Villamil",
