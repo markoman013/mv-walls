@@ -30,6 +30,7 @@ object Popup {
         panel.findViewById<TextView>(R.id.popupTitle).text = title
         panel.findViewById<TextView>(R.id.popupMessage).apply {
             text = message
+            if (message.isEmpty()) visibility = View.GONE
             if (centered) gravity = android.view.Gravity.CENTER_HORIZONTAL
         }
         panel.findViewById<ImageView>(R.id.popupIcon).apply {

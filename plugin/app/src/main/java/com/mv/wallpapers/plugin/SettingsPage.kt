@@ -207,7 +207,7 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
             t.append("\n\n"); title("SERVER INFO"); t.append("   ")
             Meta.chip(activity, t, Meta.Chip.ADMIN, "Admin")
             val gb = lib.items.sumOf { it.bytes } / 1_073_741_824.0
-            t.append(String.format(java.util.Locale.US, "\nPhotos on the server: %.2f GB (10 GB free)\nGitHub repo: %s",
+            t.append(String.format(java.util.Locale.US, "\nPhotos on server: %.2f GB (10 GB free)\nGitHub repo: %s",
                 gb, repoSize ?: "checking…"))
         }
         return t

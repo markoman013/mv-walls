@@ -23,7 +23,21 @@ object Downloads {
     fun row(activity: Activity, library: Library, items: List<LibraryItem>, label: String): MenuDialog.Row =
         MenuDialog.Row(R.drawable.ic_download, label) { start(activity, library, items) }
 
-    private fun start(activity: Activity, library: Library, items: List<LibraryItem>) {
+    /** A whole collection or season, into Downloads > MV Walls > <name>, after a size check. */
+    fun collectionRow(activity: Activity, library: Library, collectionId: String, name: String): MenuDialog.Row =
+        MenuDialog.Row(R.drawable.ic_download, "Download collection") {
+            val items = WallpaperLibrary.itemsIn(library, collectionId)
+            if (items.isEmpty()) return@Row
+            val gb = items.sumOf { it.bytes } / 1_000_000_000.0
+            val size = if (gb >= 1) String.format(java.util.Locale.US, "%.1f GB", gb)
+                else "${(items.sumOf { it.bytes } / 1_000_000).coerceAtLeast(1)} MB"
+            Popup.show(activity, "Download $name?", "${items.size} photos, about $size.\nSaved to Downloads > $FOLDER > $name.",
+                icon = R.drawable.ic_download, confirm = "Download") {
+                start(activity, library, items, "$FOLDER/$name")
+            }
+        }
+
+    private fun start(activity: Activity, library: Library, items: List<LibraryItem>, folder: String = FOLDER) {
         if (items.isEmpty()) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -38,7 +52,7 @@ object Downloads {
             for (item in items) {
                 try {
                     val bytes = fetch(WallpaperLibrary.url(library, item.path))
-                    save(activity, item.path.substringAfterLast('/'), bytes)
+                    save(activity, item.path.substringAfterLast('/'), bytes, folder)
                     done++
                 } catch (e: Exception) {
                     reason = e.message?.takeIf { it.isNotBlank() && it.length < 80 }
@@ -46,10 +60,11 @@ object Downloads {
                 }
             }
             activity.runOnUiThread {
+                val where = folder.replace("/", " > ")
                 val msg = when {
-                    done == items.size && done == 1 -> "Downloaded to Downloads > $FOLDER"
-                    done == items.size -> "Downloaded $done photos to Downloads > $FOLDER"
-                    done > 0 -> "Downloaded $done of ${items.size} to Downloads > $FOLDER"
+                    done == items.size && done == 1 -> "Downloaded to Downloads > $where"
+                    done == items.size -> "Downloaded $done photos to Downloads > $where"
+                    done > 0 -> "Downloaded $done of ${items.size} to Downloads > $where"
                     reason != null -> "Download failed: $reason"
                     else -> "Download failed"
                 }
@@ -67,19 +82,19 @@ object Downloads {
         } finally { c.disconnect() }
     }
 
-    private fun save(activity: Activity, name: String, bytes: ByteArray) {
+    private fun save(activity: Activity, name: String, bytes: ByteArray, folder: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + folder)
             }
             val uri = activity.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("no space in Downloads")
             activity.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: throw IllegalStateException("can't write")
         } else {
             @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER)
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), folder)
             if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("can't create the folder")
             File(dir, name).writeBytes(bytes)
         }

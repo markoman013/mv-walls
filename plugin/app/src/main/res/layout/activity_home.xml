@@ -61,6 +61,12 @@
                 android:text="Collections" />
 
             <Button
+                android:id="@+id/search"
+                style="@style/MVTab"
+                android:drawableLeft="@drawable/ic_tab_search"
+                android:text="Search" />
+
+            <Button
                 android:id="@+id/settings"
                 style="@style/MVTab"
                 android:drawableLeft="@drawable/ic_tab_settings"
@@ -136,12 +142,6 @@
                 style="@style/MVPill"
                 android:drawableLeft="@drawable/ic_pill_play"
                 android:text="Slideshow" />
-
-            <Button
-                android:id="@+id/search"
-                style="@style/MVPill"
-                android:drawableLeft="@drawable/ic_pill_search"
-                android:text="Search" />
 
             <!-- Edit multiple: these replace the buttons above while marking. -->
             <Button

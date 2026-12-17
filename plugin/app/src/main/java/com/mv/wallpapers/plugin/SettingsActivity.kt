@@ -146,7 +146,7 @@ class SettingsActivity : Activity() {
         alignBarToGrid(grid)
         alignBarToGrid(findViewById(R.id.photoGrid))
         // Grow buttons from a whole-pixel centre, so scaled text stays sharp at any width.
-        for (id in intArrayOf(R.id.select, R.id.view, R.id.sort, R.id.update, R.id.tabCollections, R.id.settings)) {
+        for (id in intArrayOf(R.id.select, R.id.view, R.id.sort, R.id.update, R.id.tabCollections, R.id.search, R.id.settings)) {
             findViewById<View>(id).addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 v.pivotX = (v.width / 2).toFloat()
                 v.pivotY = (v.height / 2).toFloat()
@@ -256,13 +256,13 @@ class SettingsActivity : Activity() {
     private fun askSearch() {
         val input = android.widget.EditText(this).apply {
             setText(lastSearch)
-            hint = "e.g. lake, aurora, Monet, winter"
+            hint = "Search for titles, authors, tags..."
             setSingleLine()
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setTextColor(getColor(R.color.text_primary))
             setHintTextColor(getColor(R.color.text_secondary))
         }
-        Popup.show(this, "Search", "Titles, authors, collections, tags and seasons.", icon = R.drawable.ic_pill_search,
+        Popup.show(this, "Search", "", icon = R.drawable.ic_tab_search,
             confirm = "Search", input = input) {
             val q = input.text.toString().trim()
             if (q.isEmpty()) return@show
@@ -273,6 +273,7 @@ class SettingsActivity : Activity() {
                 return@show
             }
             if (openCollectionId != null) closeCollection()
+            if (currentTab != Tab.COLLECTIONS) showTab(Tab.COLLECTIONS)
             openCollection(Search.PREFIX + q)
         }
     }
@@ -645,6 +646,7 @@ class SettingsActivity : Activity() {
                     .putExtra(PreviewActivity.EXTRA_SLIDESHOW, true)
                     .putExtra(CollectionPane.EXTRA_ID, c.id))
             },
+            Downloads.collectionRow(this, lib, c.id, c.name),
             // Public app: ask for more photos in this collection (one GitHub issue per collection, with a tally).
             if (!BuildConfig.ADMIN && !c.season) Suggest.moreRow(this, lib, c) else null,
             MenuDialog.Row(if (hidden) R.drawable.ic_visibility else R.drawable.ic_visibility_off,
@@ -798,7 +800,7 @@ class SettingsActivity : Activity() {
         val bulk = pane.bulk || cardBulk
         val focusWasInRow = findViewById<View>(R.id.select).hasFocus() || findViewById<View>(R.id.bulkDone).hasFocus() ||
             findViewById<View>(R.id.bulkMark).hasFocus() || findViewById<View>(R.id.bulkActions).hasFocus()
-        for (id in listOf(R.id.select, R.id.view, R.id.sort, R.id.slideshow, R.id.search))
+        for (id in listOf(R.id.select, R.id.view, R.id.sort, R.id.slideshow))
             findViewById<View>(id).visibility = if (bulk) View.GONE else View.VISIBLE
         for (id in listOf(R.id.bulkDone, R.id.bulkMark, R.id.bulkActions))
             findViewById<View>(id).visibility = if (bulk) View.VISIBLE else View.GONE

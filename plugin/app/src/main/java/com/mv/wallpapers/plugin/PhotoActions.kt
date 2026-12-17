@@ -18,7 +18,7 @@ object PhotoActions {
             allHidden -> "Unhide ${items.size} photos"
             else -> "Hide ${items.size} photos"
         }
-        return listOf(MenuDialog.Row(R.drawable.ic_visibility_off, label, dividerBefore = true) {
+        return listOf(MenuDialog.Row(R.drawable.ic_visibility_off, label) {
             WallpaperLibrary.setHidden(items, !allHidden)
             onDone(null)
         })
@@ -42,11 +42,11 @@ object PhotoActions {
         ) + extra + listOf(
             MenuDialog.Row(R.drawable.ic_wallpaper, "Set as wallpaper") { setAsWallpaper(activity, library, listOf(item)) { onDone(item.path) } },
             Downloads.row(activity, library, listOf(item), "Download"),
-        ) + (if (BuildConfig.ADMIN) listOf(
+        ) + (if (BuildConfig.ADMIN) hideRow(listOf(item), onDone) + listOf(
             MenuDialog.Row(R.drawable.ic_folder_move, "Move to collection", admin = true, children = { moveTargets(activity, library, item, onDone) }),
             tagEditor(activity, library, item, onDone),
             MenuDialog.Row(R.drawable.ic_warning, "Delete from server", danger = true, admin = true) { confirmDelete(activity, item, onDone) }
-        ) else listOf(Suggest.row(activity, library, item))) + hideRow(listOf(item), onDone)
+        ) else listOf(Suggest.row(activity, library, item)) + hideRow(listOf(item), onDone))
         MenuDialog.show(activity, "Options", rows, info = Meta.photoInfo(activity, item, library))
     }
 
