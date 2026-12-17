@@ -34,6 +34,9 @@ NGA_DATA = Path(os.environ.get("NGA_DATA", "nga/data"))
 RECHECK = os.environ.get("RECHECK", "false") == "true"  # look up everything again
 DEADLINE = time.time() + int(os.environ.get("RUN_SECONDS") or 5 * 3600)
 LOCK = Lock()
+# Second pass: a deeper look at the photos the first pass couldn't trace (prefix search, the
+# author's other uploads, wider crop matching). Its misses are kept in credits-tried2.json.
+SECOND = os.environ.get("SECOND_PASS", "false") == "true"
 csv.field_size_limit(10**9)
 
 
@@ -381,6 +384,188 @@ def from_nasa(item: dict, ours) -> dict | None:
 
 # ---------- main ----------
 
+# ---------- second pass ----------
+
+def slug_full(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", re.sub(r"\(.*?\)", "", s.lower())).strip("-")
+
+
+def similarity2(ours: list[float], url: str) -> float:
+    """Like similarity(), but slides 16:9 windows of several sizes over the whole picture,
+    because our crops follow the subject (often zoomed and off-centre)."""
+    try:
+        data = get(url, tries=2, limit=12_000_000)
+        if not data:
+            return -1.0
+        img = Image.open(io.BytesIO(data))
+        img.draft("L", (800, 800))
+        img.load()
+        img = img.convert("L")
+        img.thumbnail((640, 640))
+    except Exception:
+        return -1.0
+    w, h = img.size
+    full_w = min(w, h * 16 // 9)
+    best = -1.0
+    tops: list = []
+
+    def score(x: int, y: int, cw: int) -> float:
+        ch = cw * 9 // 16
+        x = max(0, min(w - cw, x)); y = max(0, min(h - ch, y))
+        v = small_gray(img.crop((x, y, x + cw, y + ch)))
+        return sum(a * b for a, b in zip(ours, v)) / len(v)
+
+    def refine(best: float, at: tuple) -> tuple:
+        step = max(4, at[2] // 12)
+        while step >= 3:
+            x, y, cw = at
+            for dx, dy, dw in ((step, 0, 0), (-step, 0, 0), (0, step, 0), (0, -step, 0), (0, 0, step), (0, 0, -step),
+                               (-step // 2, -step // 2, step), (step // 2, step // 2, -step)):
+                nw = min(full_w, max(64, cw + dw))
+                sc = score(x + dx, y + dy, nw)
+                if sc > best:
+                    best, at = sc, (max(0, min(w - nw, x + dx)), max(0, min(h - nw * 9 // 16, y + dy)), nw)
+            if at == (x, y, cw):
+                step //= 2
+        return best, at
+
+    for scale in (1.0, 0.9, 0.8, 0.7, 0.6, 0.5):
+        cw = int(full_w * scale); ch = cw * 9 // 16
+        if cw < 64 or ch < 36:
+            continue
+        steps_x = max(1, min(8, (w - cw) // max(1, cw // 10)))
+        steps_y = max(1, min(8, (h - ch) // max(1, ch // 10)))
+        for ix in range(steps_x + 1):
+            for iy in range(steps_y + 1):
+                x = (w - cw) * ix // max(1, steps_x); y = (h - ch) * iy // max(1, steps_y)
+                tops.append((score(x, y, cw), (x, y, cw)))
+    # Then home in around the five best windows.
+    tops.sort(reverse=True)
+    for best0, start in tops[:5]:
+        b, a = refine(best0, start)
+        if b > best:
+            best = b
+    return best
+
+
+def pick2(item: dict, ours, cands: list[dict], title_key: str, artist_key: str) -> tuple[dict, str] | None:
+    title, author = parse_name(item["f"])
+    head = "-".join(title.split("-")[:-1]) if title.count("-") >= 3 else title  # last word may be cut off
+    scored = []
+    for c in cands:
+        name = slug_full(c[title_key])
+        t_match = name.startswith(head) or head in name or overlap(title, c[title_key]) >= 0.6
+        art = slug_full(c[artist_key])
+        a_match = bool(author) and bool(art) and (art.startswith(author[:15]) or author.startswith(art[:15]) or author in art)
+        if not (t_match or a_match or overlap(title, c[title_key]) >= 0.4):
+            continue
+        scored.append((t_match, a_match, overlap(title, c[title_key]), c))
+    scored.sort(key=lambda x: (x[0], x[1], x[2]), reverse=True)
+    for t_match, a_match, _, c in scored[:10]:
+        sim = similarity2(ours, c["thumb"]) if ours and c.get("thumb") else -1.0
+        if sim >= 0.9:
+            return c, f"image {sim:.2f} (pass 2)"
+        if sim >= 0.78 and (t_match or a_match):
+            return c, f"image {sim:.2f} + {'title' if t_match else 'author'} (pass 2)"
+        if t_match and a_match and (sim >= 0.6 or sim < 0):
+            return c, f"title + author{f' + image {sim:.2f}' if sim >= 0 else ''} (pass 2)"
+    return None
+
+
+def commons_by_titles(titles: list[str]) -> list[dict]:
+    if not titles:
+        return []
+    data = wiki({"action": "query", "titles": "|".join(titles[:40]), "prop": "imageinfo",
+                 "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 640})
+    out = []
+    for p in (data.get("query") or {}).get("pages", []):
+        if not p.get("imageinfo"):
+            continue
+        ii = p["imageinfo"][0]
+        meta = ii.get("extmetadata") or {}
+        val = lambda k: strip_html((meta.get(k) or {}).get("value", ""))
+        out.append({"name": re.sub(r"\.[a-z]+$", "", p["title"].removeprefix("File:"), flags=re.I),
+                    "artist": val("Artist"), "credit": val("Credit"), "lic": val("LicenseShortName"),
+                    "lic_url": val("LicenseUrl"), "url": ii.get("descriptionurl", ""),
+                    "thumb": ii.get("thumburl") or ii.get("url")})
+    return out
+
+
+def from_commons2(item: dict, ours) -> dict | None:
+    title, author = parse_name(item["f"])
+    ws = title.split("-")
+    a = author.replace("-", " ")
+    titles: list[str] = []
+    # 1. Commons file names start with our title (ours is cut at 60 letters): prefix search.
+    for n in sorted({len(ws), len(ws) - 1, min(len(ws), 6), min(len(ws), 4)}, reverse=True):
+        if n < 2:
+            continue
+        data = wiki({"action": "query", "list": "prefixsearch", "pssearch": " ".join(ws[:n]),
+                     "psnamespace": 6, "pslimit": 20})
+        titles += [x["title"] for x in (data.get("query") or {}).get("prefixsearch", [])]
+        if len(titles) >= 20:
+            break
+    seen = {c["url"]: c for c in commons_by_titles(list(dict.fromkeys(titles)))}
+    hit = pick2(item, ours, list(seen.values()), "name", "artist")
+    # 2. Full-text: author plus the title's longest words, then the title without its last word.
+    if not hit:
+        key = " ".join(sorted(words(title), key=len, reverse=True)[:4])
+        for q in ([f'"{a}" {key}', f"{a} {' '.join(ws[:-1])}"] if a else []) + [" ".join(ws[:-1]) or title]:
+            for c in commons_candidates(q, n=30):
+                seen.setdefault(c["url"], c)
+            hit = pick2(item, ours, list(seen.values()), "name", "artist")
+            if hit:
+                break
+    if hit:
+        c, how = hit
+        return {"src": "Wikimedia Commons", "title": c["name"], "by": c["artist"] or c["credit"],
+                "lic": c["lic"], "lic_url": c["lic_url"], "url": c["url"], "how": how}
+    return None
+
+
+def from_smk2(item: dict, ours) -> dict | None:
+    """SMK by artist (our English titles often differ from SMK's)."""
+    _, author = parse_name(item["f"])
+    if not author:
+        return None
+    q = urllib.parse.urlencode({"keys": author.replace("-", " "), "rows": 100, "lang": "en",
+                                "filters": "[has_image:true],[public_domain:true]"})
+    cands = []
+    for it in getj(f"https://api.smk.dk/api/v1/art/search/?{q}", pause=0.2).get("items") or []:
+        iiif = it.get("image_iiif_id")
+        name = " / ".join(t.get("title", "") for t in it.get("titles") or [])
+        cands.append({"name": name, "artist": ((it.get("production") or [{}])[0]).get("creator", ""),
+                      "thumb": f"{iiif}/full/!640,640/0/default.jpg" if iiif else it.get("image_thumbnail"),
+                      "url": f"https://open.smk.dk/artwork/image/{urllib.parse.quote(it.get('object_number', ''))}"})
+    # Same artist: compare pictures with every work that has some title overlap first, then all.
+    hit = pick2(item, ours, cands, "name", "artist")
+    if hit:
+        c, how = hit
+        return {"src": "SMK – National Gallery of Denmark", "title": c["name"], "by": c["artist"],
+                "lic": "Public domain (CC0)", "lic_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                "url": c["url"], "how": how}
+    return None
+
+
+def resolve2(item: dict) -> dict | None:
+    if time.time() > DEADLINE:
+        return None
+    ours = our_pixels(item["f"])
+    c = item["c"]
+    order = {"art": [from_smk2, from_commons2, from_nga, from_met],
+             "space": [from_commons2, from_esa, from_nasa]}.get(c, [from_commons2, from_nasa])
+    for fn in order:
+        try:
+            r = fn(item, ours)
+        except Exception as e:
+            print(f"  ! {fn.__name__} {item['f']}: {e}")
+            r = None
+        if r:
+            return r
+    return None
+
+
 def resolve(item: dict) -> dict | None:
     if time.time() > DEADLINE:
         return None
@@ -437,7 +622,12 @@ def main() -> int:
     tried_path = DATA / "credits-tried.json"  # looked up without success (skipped unless RECHECK)
     tried: set = set(json.loads(tried_path.read_text())) if tried_path.exists() and not RECHECK else set()
     tried &= live
-    todo = [it for it in items if it["f"] not in credits and it["f"] not in tried]
+    tried2_path = DATA / "credits-tried2.json"
+    tried2: set = (set(json.loads(tried2_path.read_text())) if tried2_path.exists() else set()) & live
+    if SECOND:
+        todo = [it for it in items if it["f"] not in credits and it["f"] not in tried2]
+    else:
+        todo = [it for it in items if it["f"] not in credits and it["f"] not in tried]
     print(f"{len(items)} photos, {len(todo)} to look up")
     if any(it["c"] == "art" for it in todo):
         load_nga()
@@ -449,10 +639,10 @@ def main() -> int:
         nonlocal done
         if time.time() > DEADLINE:
             return  # out of time: left for the next pass
-        r = resolve(it)
+        r = resolve2(it) if SECOND else resolve(it)
         with LOCK:
             if not r:
-                tried.add(it["f"])
+                (tried2 if SECOND else tried).add(it["f"])
             done += 1
             if r:
                 credits[it["f"]] = r
@@ -468,7 +658,9 @@ def main() -> int:
 
     path.write_text(json.dumps(credits, indent=0, ensure_ascii=False, sort_keys=True))
     tried_path.write_text(json.dumps(sorted(tried), indent=0))
-    left = sum(1 for it in items if it["f"] not in credits and it["f"] not in tried)
+    if SECOND:
+        tried2_path.write_text(json.dumps(sorted(tried2), indent=0))
+    left = sum(1 for it in items if it["f"] not in credits and it["f"] not in (tried2 if SECOND else tried))
     Path(".credits-left").write_text(str(left))
     write_page(items, credits)
     missing = sorted(it["f"] for it in items if it["f"] not in credits)
@@ -492,6 +684,10 @@ def merge(saved: str) -> int:
     credits = {f: v for f, v in credits.items() if f in live}
     tried = (set(load(DATA / "credits-tried.json", [])) | set(load(ours / "credits-tried.json", []))) & live
     tried -= set(credits)
+    tried2 = (set(load(DATA / "credits-tried2.json", [])) | set(load(ours / "credits-tried2.json", []))) & live
+    tried2 -= set(credits)
+    if tried2:
+        (DATA / "credits-tried2.json").write_text(json.dumps(sorted(tried2), indent=0))
     (DATA / "credits.json").write_text(json.dumps(credits, indent=0, ensure_ascii=False, sort_keys=True))
     (DATA / "credits-tried.json").write_text(json.dumps(sorted(tried), indent=0))
     missing = sorted(f for f in live if f not in credits)
