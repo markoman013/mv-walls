@@ -20,6 +20,7 @@ each hour automatically.
 - **Select:** cycles **all → none → custom**. Custom remembers your own picks. Deselected photos never show.
 - **Show:** filters by selected or not selected. **Sort** orders by newest or by name.
 - **Slideshow:** when selected on main screen, plays a slideshow of all photos, when selected within collection, plays a slideshow of that collection only. 
+- **Suggestions & bugs:** open a photo → Suggest changes to fix collections, seasons or cropping, report an image issue, or report a bug. Each one opens or adds to a GitHub issue in this repo. No personal info is sent.
 - **Suggest changes** (Hold OK on a photo): you can suggest certain changes from within the app, like changing a collection or season of a photo. Tick the collection and season a photo should be in, and press Send. Every suggestion is reviewed by hand. 
 - **Settings:** wallpapers per hour, app themes, blur, reshuffle, credits, check for updates.
 - **Updates:** the app will tell you when a new version is available and you can update it from the app itself. Android will ask to allow unknown installs from the app, make sure to allow it. It only asks the first time.
