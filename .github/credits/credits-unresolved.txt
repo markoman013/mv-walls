@@ -52,7 +52,6 @@ wallpapers/art/the-bay-by-the-lime-works--christen-kobke.jpg
 wallpapers/art/the-dutch-fleet-passing-the-sound--f-c-lund.jpg
 wallpapers/art/the-frogs-grove-at-jaegerspris--frederik-kraft.jpg
 wallpapers/art/the-light-rock-on-bornholm--vilhelm-kyhn.jpg
-wallpapers/art/the-school-of-athens--raphael.jpg
 wallpapers/art/the-ship-valdemar-crossing-the-sound--emanuel-larsen.jpg
 wallpapers/art/the-square-in-amalfi--martinus-rorbye.jpg
 wallpapers/art/the-tiber-towards-castel-sant-angelo--c-w-eckersberg.jpg
@@ -63,8 +62,6 @@ wallpapers/art/view-from-kronborg-over-the-sound--c-w-eckersberg.jpg
 wallpapers/art/view-from-vesterskov-over-mariager-fjord--godtfred-rump.jpg
 wallpapers/art/view-near-kongens-molle-afternoon--p-c-skovgaard.jpg
 wallpapers/art/view-over-skarre-lake--p-c-skovgaard.jpg
-wallpapers/art/winter-evening-in-a-forest--vilhelm-kyhn.jpg
-wallpapers/art/winter-landscape-with-a-bird-trap--jan-brueghel.jpg
 wallpapers/art/woman-on-karrebaeksminde-beach--l-a-ring.jpg
 wallpapers/art/woodland-near-hellebaek-afternoon--hermann-carmiencke.jpg
 wallpapers/landscapes/aurora-over-tuntorp-lysekil-municipality-15--w-carter.jpg
