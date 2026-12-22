@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-22T17:07:14Z",
+ "updated": "2026-12-22T23:41:43Z",
  "base": "https://pub-ec7faac8de1c4186a9a264e11d0c3701.r2.dev/",
  "page": "https://github.com/markoman013/mv-walls/blob/main/",
  "thumbs": "https://pub-7c2eb2315b9f48d9adfe9204df53bb9a.r2.dev/",
@@ -28,7 +28,7 @@
   },
   {
    "id": "space",
-   "count": 367,
+   "count": 366,
    "name": "Space"
   },
   {
@@ -27112,18 +27112,6 @@
    "a": "Nasa Jpl Caltech",
    "src": "NASA Image and Video Library",
    "lic": "Public domain (NASA)"
-  },
-  {
-   "c": "space",
-   "f": "wallpapers/space/mars--esa-hubble.jpg",
-   "t": "Mars",
-   "w": 3307,
-   "h": 1860,
-   "s": 786108,
-   "d": 1795637039,
-   "a": "Esa Hubble",
-   "src": "ESA/Hubble",
-   "lic": "CC BY 4.0"
   },
   {
    "c": "space",
