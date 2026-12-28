@@ -64,8 +64,9 @@ object Popup {
             when (keyCode) {
                 android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> if (v === no) { yes.requestFocus(); true } else true
                 android.view.KeyEvent.KEYCODE_DPAD_LEFT -> if (v === yes) { no.requestFocus(); true } else true
-                // Up/down: stay on the buttons.
-                android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN -> true
+                // Up goes back to the text field (if there is one); otherwise stay on the buttons.
+                android.view.KeyEvent.KEYCODE_DPAD_UP -> { input?.requestFocus(); true }
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> true
                 else -> false
             }
         }
