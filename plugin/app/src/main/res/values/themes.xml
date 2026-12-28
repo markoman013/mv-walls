@@ -90,6 +90,7 @@
         <item name="android:background">@drawable/tab_bg</item>
         <item name="android:textColor">@color/tab_text</item>
         <item name="android:layout_marginLeft">4dp</item>
+        <item name="android:stateListAnimator">@animator/tab_focus</item>
     </style>
     <style name="MVPill" parent="">
         <item name="android:layout_width">wrap_content</item>

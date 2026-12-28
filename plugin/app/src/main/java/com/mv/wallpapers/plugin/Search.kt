@@ -31,8 +31,20 @@ object Search {
         return prev[b.length] <= allowed
     }
 
-    /** Matching photos, best first. Every search word has to match something. */
+    private var cacheKey: Pair<Library, String>? = null
+    private var cache: List<LibraryItem> = emptyList()
+
+    /** Matching photos, best first (cached: the page asks many times per refresh). */
     fun run(library: Library, query: String): List<LibraryItem> {
+        val key = library to query
+        if (cacheKey === null || cacheKey!!.first !== library || cacheKey!!.second != query) {
+            cache = search(library, query)
+            cacheKey = key
+        }
+        return cache
+    }
+
+    private fun search(library: Library, query: String): List<LibraryItem> {
         val q = words(query)
         if (q.isEmpty()) return emptyList()
         val names = library.collections.associate { it.id to it.name }

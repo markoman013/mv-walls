@@ -261,6 +261,7 @@ class SettingsActivity : Activity() {
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setTextColor(getColor(R.color.text_primary))
             setHintTextColor(getColor(R.color.text_secondary))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_tab_search, 0, 0, 0)
         }
         Popup.show(this, "Search", "", icon = R.drawable.ic_tab_search,
             confirm = "Search", input = input) {
@@ -461,7 +462,8 @@ class SettingsActivity : Activity() {
         findViewById<View>(R.id.settingsPage).visibility = if (settingsOn) View.VISIBLE else View.GONE
         if (!settingsOn) {
             if (openCollectionId == null) sortButton.text = homeSort().label
-            refresh()
+            // Let the tab's focus animation run first, then redraw the grid (smoother switch).
+            grid.post { if (currentTab == Tab.COLLECTIONS) refresh() }
         }
     }
 
@@ -603,6 +605,7 @@ class SettingsActivity : Activity() {
             return
         }
         highlightHeader(isHeader(c))
+        findViewById<TextView>(R.id.barHint).text = if (isHeader(c)) "OK: toggle on/off" else HOME_HINT
         if (isHeader(c)) return showSeasonsInfo(lib)
         if (isBlank(c)) return
         val on = onOf(lib, c)
@@ -641,7 +644,7 @@ class SettingsActivity : Activity() {
                 }
             } else MenuDialog.Row(R.drawable.ic_edit_multiple, "Edit multiple") { startCardBulk(c.id) },
             if (pane.bulk) MenuDialog.Row(R.drawable.ic_pill_close, "Quit editing multiple") { endBulk() } else null,
-            MenuDialog.Row(R.drawable.ic_pill_play, "Slideshow") {
+            MenuDialog.Row(R.drawable.ic_menu_play, "Slideshow") {
                 startActivity(android.content.Intent(this, PreviewActivity::class.java)
                     .putExtra(PreviewActivity.EXTRA_SLIDESHOW, true)
                     .putExtra(CollectionPane.EXTRA_ID, c.id))

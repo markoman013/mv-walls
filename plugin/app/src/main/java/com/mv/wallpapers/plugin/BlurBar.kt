@@ -29,6 +29,8 @@ class BlurBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     LinearLayout(context, attrs) {
 
     var cornerRadiusDp = 16f
+    /** Blur strength. Bars and panels 32 dp; the full-screen photo uses less (it looked stronger there). */
+    var blurDp = 32f
     /** Side panels: round only the left corners (the right side is the screen edge). */
     var leftCornersOnly = false
     private var sources: List<View> = emptyList()
@@ -76,7 +78,7 @@ class BlurBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     private fun drawBlur(canvas: Canvas) {
         val density = resources.displayMetrics.density
         val n = node ?: RenderNode("blurBar").also {
-            it.setRenderEffect(RenderEffect.createBlurEffect(28 * density, 28 * density, Shader.TileMode.CLAMP))
+            it.setRenderEffect(RenderEffect.createBlurEffect(blurDp * density, blurDp * density, Shader.TileMode.CLAMP))
             node = it
         }
         n.setPosition(0, 0, width, height)

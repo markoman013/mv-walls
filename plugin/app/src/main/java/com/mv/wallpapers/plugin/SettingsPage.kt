@@ -377,6 +377,7 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
         val input = android.widget.EditText(activity).apply {
             hint = "github_pat_…"
             setSingleLine(true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             setTextColor(0xFFE6E0E9.toInt())
             setHintTextColor(0xFF938F99.toInt())
         }

@@ -125,7 +125,7 @@ class CollectionPane(
             val item = photos.getOrNull(position) ?: return@setOnItemLongClickListener true
             if (bulk) { showBulkMenu(); return@setOnItemLongClickListener true }
             PhotoActions.show(activity, lib, item, collectionId,
-                extra = listOf(MenuDialog.Row(R.drawable.ic_pill_play, "Start slideshow") {
+                extra = listOf(MenuDialog.Row(R.drawable.ic_menu_play, "Start slideshow") {
                     activity.startActivity(Intent(activity, PreviewActivity::class.java)
                         .putExtra(PreviewActivity.EXTRA_SLIDESHOW, true)
                         .putExtra(EXTRA_ID, collectionId)

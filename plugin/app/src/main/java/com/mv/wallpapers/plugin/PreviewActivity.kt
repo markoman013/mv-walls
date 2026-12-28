@@ -72,6 +72,7 @@ class PreviewActivity : Activity() {
         counter = findViewById(R.id.counter)
         (overlay as BlurBar).apply {
             cornerRadiusDp = 20f
+            blurDp = 28f
             blurBehind(image)
         }
         if (Build.VERSION.SDK_INT >= 33) {
@@ -214,8 +215,8 @@ class PreviewActivity : Activity() {
                     if (uiHidden) "Show UI" else "Hide UI") { setUiHidden(!uiHidden) },
                 // One button: start, then pause / resume.
                 when {
-                    !slideshow -> MenuDialog.Row(R.drawable.ic_pill_play, "Start slideshow") { startSlideshow() }
-                    paused -> MenuDialog.Row(R.drawable.ic_pill_play, "Resume slideshow") { togglePause() }
+                    !slideshow -> MenuDialog.Row(R.drawable.ic_menu_play, "Start slideshow") { startSlideshow() }
+                    paused -> MenuDialog.Row(R.drawable.ic_menu_play, "Resume slideshow") { togglePause() }
                     else -> MenuDialog.Row(R.drawable.ic_schedule, "Pause slideshow") { togglePause() }
                 }
             ),

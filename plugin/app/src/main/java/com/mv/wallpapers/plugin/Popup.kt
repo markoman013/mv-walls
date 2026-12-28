@@ -38,7 +38,14 @@ object Popup {
         }
         if (input != null) panel.findViewById<FrameLayout>(R.id.popupInput).apply {
             visibility = View.VISIBLE
-            addView(input)
+            // Material 3 style: a filled pill instead of the old underline.
+            val d = resources.displayMetrics.density
+            input.background = activity.getDrawable(R.drawable.field_bg)
+            input.setPadding((20 * d).toInt(), 0, (20 * d).toInt(), 0)
+            input.compoundDrawablePadding = (12 * d).toInt()
+            input.gravity = android.view.Gravity.CENTER_VERTICAL
+            input.textSize = 16f
+            addView(input, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (52 * d).toInt()))
         } else if (image != 0) panel.findViewById<FrameLayout>(R.id.popupInput).apply {
             visibility = View.VISIBLE
             val px = (180 * resources.displayMetrics.density).toInt()
@@ -64,6 +71,13 @@ object Popup {
         }
         yes.setOnKeyListener(keys)
         no.setOnKeyListener(keys)
+        // The keyboard's Search / Enter key presses the confirm button.
+        // The keyboard closes first, then the pop-up does its job.
+        input?.setOnEditorActionListener { v, _, _ ->
+            (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .hideSoftInputFromWindow(v.windowToken, 0)
+            yes.performClick(); true
+        }
         input?.setOnKeyListener { _, keyCode, event ->
             if (event.action == android.view.KeyEvent.ACTION_DOWN && keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
                 yes.requestFocus(); true
@@ -74,5 +88,10 @@ object Popup {
         no.setOnClickListener { overlay.close() }
         // Safe default: a text field gets focus first; a delete starts on Cancel.
         panel.post { (input ?: if (danger) no else yes).requestFocus() }
+        // A text field opens the keyboard right away.
+        input?.postDelayed({
+            if (input.hasFocus()) (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .showSoftInput(input, 0)
+        }, 250)
     }
 }

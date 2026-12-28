@@ -86,7 +86,7 @@ object WallpaperLibrary {
     private const val KEY_CUSTOM_MIN = "custom_min_width"
     private const val KEY_CUSTOM_IN = "custom_in_"
 
-    const val DEFAULT_BATCH = 20
+    const val DEFAULT_BATCH = 30
     val BATCH_OPTIONS = listOf(10, 20, 30, 40, 50)
     /** Minimum visible size on a 16:9 screen, stored as width; labelled by height. */
     /** Width a photo shows at after the 16:9 crop: 1920 = 1080 px tall, 3840 = 2160 px (4K). */
