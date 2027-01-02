@@ -132,7 +132,8 @@ class SettingsActivity : Activity() {
         // Highlighting a tab opens it (like the Google TV home screen); OK isn't needed.
         for ((button, tab) in listOf(tabCollections to Tab.COLLECTIONS, tabSettings to Tab.SETTINGS)) {
             button.setOnFocusChangeListener { _, focused ->
-                if (focused && currentTab != tab && !swapping) {
+                // Search results count as their own tab: moving onto Collections goes back home.
+                if (focused && !swapping && (currentTab != tab || (tab == Tab.COLLECTIONS && searchOpen()))) {
                     closeCollection()
                     showTab(tab)
                     // The new page may grab focus while it loads: always stay on the tab.
@@ -203,7 +204,8 @@ class SettingsActivity : Activity() {
             viewButton.text = view.label
             refresh()
         }
-        grid.requestFocus()
+        // Start on the Collections tab (Search sits before it but only opens on OK).
+        tabCollections.requestFocus()
 
         if (!isInstalled(PROJECTIVY_PACKAGE_ID)) {
             Toast.makeText(this, R.string.projectivy_not_installed, Toast.LENGTH_LONG).show()
@@ -296,6 +298,7 @@ class SettingsActivity : Activity() {
         viewButton.text = pane.viewFilter.label
         sortButton.text = SortOrder.photos.label
         refresh()
+        updateTabs()
         findViewById<View>(R.id.photoGrid).requestFocus()
         swapping = false
         if (pane.bulk) updateBulkUi()
@@ -313,6 +316,7 @@ class SettingsActivity : Activity() {
         viewButton.text = view.label
         sortButton.text = homeSort().label
         refresh()
+        updateTabs()
         grid.setSelection(cardPosition.coerceIn(0, maxOf(0, shown.size - 1)))
         grid.requestFocus()
         swapping = false
@@ -373,8 +377,21 @@ class SettingsActivity : Activity() {
         }
     }
 
+    /** The library the grid was last drawn from. */
+    private var shownLibrary: Library? = null
+
+    /** Just the "x of y selected · z yet to show" line (Reshuffle in Settings changes it). */
+    private fun refreshCounts() {
+        val lib = library ?: return
+        if (openCollectionId != null) { total.text = pane.counts(); return }
+        val selected = WallpaperLibrary.selectedCount(lib)
+        total.text = if (selected == 0) "0 of ${lib.items.size} selected  ·  the wallpaper will be reset to default"
+            else "$selected of ${lib.items.size} selected  ·  ${WallpaperLibrary.notShownYet()} yet to show this round"
+    }
+
     private fun refresh() {
         val lib = library
+        shownLibrary = lib
         val selected = lib?.let { WallpaperLibrary.selectedCount(it) } ?: 0
         total.text = when {
             lib == null -> "Loading library…"
@@ -383,16 +400,15 @@ class SettingsActivity : Activity() {
                 "${WallpaperLibrary.notShownYet()} yet to show this round"
         }
         covers = lib?.let { pickCovers(it) } ?: emptyMap()
-        val disabled = WallpaperLibrary.disabledCollections
         val hidden = WallpaperLibrary.hiddenCollections
         // Collections first (empty ones last), then a header row and the seasons in year order.
         fun filtered(list: List<LibraryCollection>): List<LibraryCollection> {
             val visible = list.filter { it.id !in hidden }
             return when (view) {
                 ViewFilter.ALL -> visible
-                ViewFilter.SELECTED -> visible.filter { it.id !in disabled }
+                ViewFilter.SELECTED -> visible.filter { c -> lib == null || onOf(lib, c) > 0 }
                 ViewFilter.NOT_SELECTED -> visible.filter { c ->
-                    c.id in disabled || (lib != null && onOf(lib, c) < countOf(lib, c))
+                    lib != null && onOf(lib, c) < countOf(lib, c)
                 }
                 ViewFilter.HIDDEN -> list.filter { it.id in hidden }
             }
@@ -444,26 +460,35 @@ class SettingsActivity : Activity() {
 
     private fun selectState(lib: Library): SelectState {
         if (WallpaperLibrary.selectedCount(lib) == 0) return SelectState.NONE
-        val skip = WallpaperLibrary.hiddenCollections + lib.collections.filter { it.count == 0 }.map { it.id }
-        if ((WallpaperLibrary.disabledCollections - skip).isNotEmpty()) return SelectState.SOME
-        val existing = lib.items.map { it.path }.toSet()
-        val off = WallpaperLibrary.excludedPhotos.intersect(existing)
-        return if (off.isEmpty()) SelectState.ALL else SelectState.SOME
+        val hidden = WallpaperLibrary.hiddenCollections
+        val visible = lib.items.filter { it.memberships.none { m -> m in hidden } }
+        return if (visible.all { WallpaperLibrary.isPhotoSelected(it) }) SelectState.ALL else SelectState.SOME
     }
 
     private enum class Tab { COLLECTIONS, SETTINGS }
 
+    private fun searchOpen() = openCollectionId?.let { Search.isSearch(it) } == true
+
+    /** Which top tab looks selected: Search while its results are open, else Collections / Settings. */
+    private fun updateTabs() {
+        val search = searchOpen() && currentTab == Tab.COLLECTIONS
+        findViewById<View>(R.id.search).isActivated = search
+        tabCollections.isActivated = currentTab == Tab.COLLECTIONS && !search
+        tabSettings.isActivated = currentTab == Tab.SETTINGS
+    }
+
     private fun showTab(tab: Tab) {
         currentTab = tab
-        tabCollections.isActivated = tab == Tab.COLLECTIONS
-        tabSettings.isActivated = tab == Tab.SETTINGS
+        updateTabs()
         val settingsOn = tab == Tab.SETTINGS
         findViewById<View>(R.id.collectionsPage).visibility = if (settingsOn) View.GONE else View.VISIBLE
         findViewById<View>(R.id.settingsPage).visibility = if (settingsOn) View.VISIBLE else View.GONE
         if (!settingsOn) {
             if (openCollectionId == null) sortButton.text = homeSort().label
-            // Let the tab's focus animation run first, then redraw the grid (smoother switch).
-            grid.post { if (currentTab == Tab.COLLECTIONS) refresh() }
+            // Coming back from Settings: redraw the grid only if the library changed there
+            // (a full redraw reloads every card picture, which made this switch lag).
+            if (library !== shownLibrary) grid.post { if (currentTab == Tab.COLLECTIONS) refresh() }
+            else refreshCounts()
         }
     }
 
@@ -629,12 +654,12 @@ class SettingsActivity : Activity() {
     /** Hold OK on a collection: select / deselect it, hide / unhide it. */
     private fun showCollectionMenu(position: Int) {
         val c = shown.getOrNull(position) ?: return
-        val selected = c.id !in WallpaperLibrary.disabledCollections
-        val hidden = c.id in WallpaperLibrary.hiddenCollections
         val lib = library ?: return
+        val selected = onOf(lib, c) > 0
+        val hidden = c.id in WallpaperLibrary.hiddenCollections
         MenuDialog.show(this, c.name, info = Meta.collectionInfo(c, lib), rows = listOfNotNull(
             MenuDialog.Row(if (selected) R.drawable.ic_deselect else R.drawable.check_full,
-                if (selected) "Deselect" else "Select") { toggleCollection(position) },
+                if (selected) "Deselect" else "Select") { toggleCollection(position, on = !selected) },
             // While marking photos (Edit multiple), a card marks or unmarks its whole collection.
             if (pane.bulk) {
                 val all = pane.allMarkedIn(lib, c.id)
@@ -659,7 +684,7 @@ class SettingsActivity : Activity() {
                 // Hiding also deselects the collection. Its photos stay selected in their other
                 // collections (only this collection is switched off). Unhiding keeps it deselected.
                 if (!hidden) {
-                    WallpaperLibrary.disabledCollections = WallpaperLibrary.disabledCollections + c.id
+                    WallpaperLibrary.setCollection(lib, c.id, false)
                     settingsChanged = true
                 }
                 refresh()
@@ -668,30 +693,35 @@ class SettingsActivity : Activity() {
         ))
     }
 
-    private fun toggleCollection(position: Int) {
+    /** [on] null = OK on the card: anything off -> select all, all on -> deselect. */
+    private fun toggleCollection(position: Int, on: Boolean? = null) {
         val c = shown.getOrNull(position) ?: return
         val lib = library ?: return
-        WallpaperLibrary.setCollection(lib, c.id, c.id in WallpaperLibrary.disabledCollections)
+        WallpaperLibrary.setCollection(lib, c.id, on ?: (onOf(lib, c) < countOf(lib, c)))
         settingsChanged = true
         refresh()
     }
 
+    private var downloading = false
+
     private fun installUpdate() {
         val u = update ?: return
-        updateButton.isEnabled = false
+        // Stay enabled (a disabled button loses focus, which jumped to Search); just ignore presses.
+        if (downloading) return
+        downloading = true
         Thread {
             try {
                 val file = UpdateChecker.download(this, u) { pct ->
                     runOnUiThread { updateButton.text = "Downloading… $pct%" }
                 }
                 runOnUiThread {
-                    updateButton.isEnabled = true
+                    downloading = false
                     updateButton.text = "Install v${u.version}"
                     UpdateChecker.install(this, file)
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    updateButton.isEnabled = true
+                    downloading = false
                     updateButton.text = "Update to v${u.version}"
                     Toast.makeText(this, "Download failed. Try again.", Toast.LENGTH_LONG).show()
                 }
@@ -740,7 +770,7 @@ class SettingsActivity : Activity() {
 
             val c = shown[position]
             val lib = library
-            val selected = c.id !in WallpaperLibrary.disabledCollections
+            val selected = lib != null && onOf(lib, c) > 0
             name.text = c.name
             view.findViewById<View>(R.id.seasonChip).visibility = if (c.season) View.VISIBLE else View.GONE
             count.text = when {
@@ -846,7 +876,7 @@ class SettingsActivity : Activity() {
             MenuDialog.Row(R.drawable.ic_pill_close, "Quit editing multiple") { endBulk() },
             MenuDialog.Row(R.drawable.ic_visibility_off, "Hide all ${marked.size}") {
                 WallpaperLibrary.hiddenCollections = WallpaperLibrary.hiddenCollections + marked.map { it.id }
-                WallpaperLibrary.disabledCollections = WallpaperLibrary.disabledCollections + marked.map { it.id }
+                marked.forEach { WallpaperLibrary.setCollection(lib, it.id, false) }
                 done()
             },
             MenuDialog.Row(R.drawable.ic_visibility, "Unhide all ${marked.size}") {
@@ -872,9 +902,8 @@ class SettingsActivity : Activity() {
      * any you don't want), Off = no seasonal photos. Seasonal photos only show through a selected season.
      */
     private fun seasonMode(lib: Library): SeasonMode {
-        if (!WallpaperLibrary.strictSeasons) WallpaperLibrary.strictSeasons = true
-        val seasons = lib.collections.filter { it.season }.map { it.id }
-        return if (seasons.all { it in WallpaperLibrary.disabledCollections }) SeasonMode.OFF else SeasonMode.ON
+        val seasons = lib.collections.filter { it.season }
+        return if (seasons.all { onOf(lib, it) == 0 }) SeasonMode.OFF else SeasonMode.ON
     }
 
     /** OK on the header: On ↔ Off. */

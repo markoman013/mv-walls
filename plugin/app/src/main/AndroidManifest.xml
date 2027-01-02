@@ -4,6 +4,8 @@
     tools:ignore="MissingLeanbackLauncher">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Settings > Uninstall: opens the system's uninstall confirmation for this app only. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature
@@ -43,6 +45,14 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Launchers build the settings screen's name differently: Monet uses the settingsActivity value
+             as is, Projectivy puts the package name in front of it. This alias answers to Projectivy's
+             version ("<package>com.mv.wallpapers.plugin.SettingsActivity"), so both open the same screen. -->
+        <activity-alias
+            android:name="${applicationId}com.mv.wallpapers.plugin.SettingsActivity"
+            android:targetActivity=".SettingsActivity"
+            android:exported="true" />
 
         <activity android:name=".PreviewActivity" android:exported="false" />
         <receiver android:name=".UpdateCleanupReceiver" android:exported="false">

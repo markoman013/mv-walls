@@ -47,7 +47,9 @@ data class Library(
     val collections: List<LibraryCollection>,
     val items: List<LibraryItem>,
     /** Where "Suggest changes" posts to (public app); empty until the service is set up. */
-    val suggest: String = ""
+    val suggest: String = "",
+    /** Bytes on the server besides the full photos (previews, thumbnails, backups). */
+    val otherBytes: Long = 0
 )
 
 /**
@@ -63,6 +65,7 @@ object WallpaperLibrary {
     const val KEY_BATCH = "batch_size"
     const val KEY_MIN_WIDTH = "min_width"
     const val KEY_STRICT_SEASONS = "strict_seasons"
+    const val KEY_SELECTION_V2 = "selection_per_photo"
     private const val KEY_BAG = "bag"
     private const val KEY_SEEN = "seen"
     private const val KEY_ETAG = "manifest_etag"
@@ -113,6 +116,20 @@ object WallpaperLibrary {
 
     private val lock = Any()
 
+    // Selection sets are read thousands of times per screen: keep them in memory
+    // (reading SharedPreferences copies the whole set every time, which made the app crawl).
+    private val sets = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+    private fun cachedSet(key: String): Set<String> =
+        sets.getOrPut(key) { prefs.getStringSet(key, null)?.toSet() ?: emptySet() }
+    private fun saveSet(key: String, value: Set<String>) {
+        val copy = value.toSet()
+        sets[key] = copy
+        prefs.edit().putStringSet(key, copy).apply()
+    }
+
+    // The parsed library, reused until the manifest file changes (it was parsed again on every call).
+    @Volatile private var parsed: Triple<Long, Long, Library>? = null
+
     private val prefs get() = PreferencesManager.preferences
 
     var batchSize: Int
@@ -131,29 +148,24 @@ object WallpaperLibrary {
 
     /** Single photos switched off in the photo grid (paths). */
     var excludedPhotos: Set<String>
-        get() = prefs.getStringSet(KEY_EXCLUDED, null)?.toSet() ?: emptySet()
-        set(value) = prefs.edit().putStringSet(KEY_EXCLUDED, value.toSet()).apply()
+        get() = cachedSet(KEY_EXCLUDED)
+        set(value) = saveSet(KEY_EXCLUDED, value)
 
     /** Photos picked by hand while their seasons are off: they show anyway (Seasonal photos setting). */
     var forcedPhotos: Set<String>
-        get() = prefs.getStringSet(KEY_FORCED, null)?.toSet() ?: emptySet()
-        set(value) = prefs.edit().putStringSet(KEY_FORCED, value.toSet()).apply()
+        get() = cachedSet(KEY_FORCED)
+        set(value) = saveSet(KEY_FORCED, value)
 
     /** Hidden only because all of its seasons are off ("Only while the season is selected"). */
-    fun isSeasonBlocked(item: LibraryItem): Boolean {
-        if (!strictSeasons || item.path in forcedPhotos) return false
-        val mySeasons = item.memberships.filter { it in SEASON_ORDER }
-        val disabled = disabledCollections
-        return mySeasons.isNotEmpty() && mySeasons.all { it in disabled }
-    }
+    fun isSeasonBlocked(@Suppress("UNUSED_PARAMETER") item: LibraryItem): Boolean = false
 
     fun setPhotoEnabled(path: String, enabled: Boolean) {
         excludedPhotos = if (enabled) excludedPhotos - path else excludedPhotos + path
     }
 
     var disabledCollections: Set<String>
-        get() = prefs.getStringSet(KEY_DISABLED, null)?.toSet() ?: emptySet()
-        set(value) = prefs.edit().putStringSet(KEY_DISABLED, value.toSet()).apply()
+        get() = cachedSet(KEY_DISABLED)
+        set(value) = saveSet(KEY_DISABLED, value)
 
     /** Loads the library. Uses the network when allowed, falls back to the cached copy. */
     /**
@@ -162,7 +174,7 @@ object WallpaperLibrary {
      * Photos deleted from this TV are hidden right away, before GitHub catches up.
      */
     fun load(context: Context, allowNetwork: Boolean = true, fresh: Boolean = false): Library? =
-        loadRaw(context, allowNetwork, fresh)?.also { syncEmpty(it) }
+        loadRaw(context, allowNetwork, fresh)?.also { migrateSelection(it); syncEmpty(it) }
 
     /**
      * Empty collections start deselected. When photos arrive they get selected; if they
@@ -189,7 +201,9 @@ object WallpaperLibrary {
         }
         if (!file.exists()) return null
         val library = try {
-            parse(file.readText())
+            val p = parsed
+            if (p != null && p.first == file.lastModified() && p.second == file.length()) p.third
+            else parse(file.readText()).also { parsed = Triple(file.lastModified(), file.length(), it) }
         } catch (e: Exception) {
             Log.e(TAG, "Cached manifest is invalid", e)
             return null
@@ -247,8 +261,8 @@ object WallpaperLibrary {
     /** Collections hidden from the home screen (Show: hidden lists them). */
     /** Photos hidden on this TV (Hide photo): never shown or used, only under Show: hidden. Local only. */
     var hiddenPhotos: Set<String>
-        get() = prefs.getStringSet(KEY_HIDDEN_PHOTOS, null)?.toSet() ?: emptySet()
-        set(value) = prefs.edit().putStringSet(KEY_HIDDEN_PHOTOS, value.toSet()).apply()
+        get() = cachedSet(KEY_HIDDEN_PHOTOS)
+        set(value) = saveSet(KEY_HIDDEN_PHOTOS, value)
 
     fun isHidden(item: LibraryItem) = item.path in hiddenPhotos
 
@@ -258,8 +272,8 @@ object WallpaperLibrary {
     }
 
     var hiddenCollections: Set<String>
-        get() = prefs.getStringSet(KEY_HIDDEN, null)?.toSet() ?: emptySet()
-        set(value) = prefs.edit().putStringSet(KEY_HIDDEN, value.toSet()).apply()
+        get() = cachedSet(KEY_HIDDEN)
+        set(value) = saveSet(KEY_HIDDEN, value)
 
     /** Remembers the current mixed selection so the Select button can bring it back. */
     fun saveCustom() {
@@ -293,7 +307,7 @@ object WallpaperLibrary {
         val off = saved.intersect(paths)
         if (off.isEmpty() || off.size >= paths.size) return false
         setCollection(library, collectionId, true)
-        excludedPhotos = excludedPhotos + off
+        setPhotos(library, itemsIn(library, collectionId, withHidden = true).filter { it.path in off }, false)
         return true
     }
 
@@ -342,6 +356,7 @@ object WallpaperLibrary {
             page = root.optString("page", ""),
             updated = root.optString("updated", ""),
             suggest = root.optString("suggest", ""),
+            otherBytes = root.optLong("other", 0),
             collections = (0 until cols.length()).map { i ->
                 val o = cols.getJSONObject(i)
                 val id = o.getString("id")
@@ -370,23 +385,14 @@ object WallpaperLibrary {
      * A photo shows when any of its collections (folder or ~tag) is on, except
      * that a photo tagged with seasons only shows while one of those seasons is on.
      */
-    private fun isEnabled(item: LibraryItem, disabled: Set<String>, seasons: Set<String>): Boolean {
-        val mine = item.memberships
-        val mySeasons = mine.filter { it in seasons }
-        if (strictSeasons && mySeasons.isNotEmpty() && mySeasons.all { it in disabled } && item.path !in forcedPhotos) return false
-        return mine.any { it !in disabled }
-    }
 
     /** Wallpapers that match the current settings (collections, seasons, resolution). */
     fun selectedCount(library: Library): Int = selectedItems(library).size
 
     /** The photos that are in the rotation right now. */
     fun selectedItems(library: Library): List<LibraryItem> {
-        val disabled = disabledCollections
-        val excluded = excludedPhotos
         val min = minWidth
-        val seasons = library.collections.filter { it.season }.map { it.id }.toSet()
-        return library.items.filter { it.path !in excluded && isEnabled(it, disabled, seasons) && it.visibleWidth >= min }
+        return library.items.filter { isPhotoSelected(it) && it.visibleWidth >= min }
     }
 
     /** 4K: 2160 px tall or more after the 16:9 crop (only used for the library info). */
@@ -402,79 +408,103 @@ object WallpaperLibrary {
 
     /** How many photos of a collection are selected (0 when the collection is off). */
     fun onCountIn(library: Library, collectionId: String): Int {
-        if (!Search.isSearch(collectionId) && collectionId in disabledCollections) return 0
-        return itemsIn(library, collectionId).count { isSelectedIn(it, collectionId) }
-    }
-
-    /** A photo is selected in a collection only if that collection is on and the photo isn't excluded. */
-    fun isSelectedIn(item: LibraryItem, collectionId: String): Boolean =
-        if (Search.isSearch(collectionId)) isSelectedIn(item, item.collection) else
-        collectionId !in disabledCollections && item.path !in excludedPhotos &&
-            (collectionId in SEASON_ORDER || !isSeasonBlocked(item))
-
-    /** Collection on = it and all its photos selected; off = none of them. */
-    fun setCollection(library: Library, collectionId: String, on: Boolean) {
-        // Search results: select or deselect each photo in its own collection.
-        if (Search.isSearch(collectionId)) {
-            itemsIn(library, collectionId).forEach { setPhotoIn(library, it.collection, it, on) }
-            return
-        }
-        val paths = itemsIn(library, collectionId).map { it.path }.toSet()
-        excludedPhotos = excludedPhotos - paths
-        if (!on) forcedPhotos = forcedPhotos - paths
-        disabledCollections = if (on) disabledCollections - collectionId else disabledCollections + collectionId
-    }
-
-    /** All collections on and every photo selected, or everything off. */
-    fun setAll(library: Library, on: Boolean) {
-        excludedPhotos = emptySet()
-        forcedPhotos = emptySet()
-        // Hidden collections stay deselected when selecting everything.
-        disabledCollections = if (on) hiddenCollections + library.collections.filter { it.count == 0 }.map { it.id }
-            else library.collections.map { it.id }.toSet()
+        return itemsIn(library, collectionId).count { isPhotoSelected(it) }
     }
 
     /**
-     * Select / unselect one photo inside a collection. Selecting a photo in a collection
-     * that's off turns the collection on with only that photo selected; unselecting the
-     * last selected photo turns the collection off.
+     * Selection is per photo: the same photo is selected (or not) in every collection and season it
+     * appears in. A photo is selected when its folder is on and it isn't switched off by itself.
+     * Folders that are entirely off are kept in disabledCollections (so new photos added to them
+     * later stay off); single photos that are off sit in excludedPhotos.
      */
-    fun setPhotoIn(library: Library, collectionId: String, item: LibraryItem, selected: Boolean) {
-        if (Search.isSearch(collectionId)) return setPhotoIn(library, item.collection, item, selected)
-        val paths = itemsIn(library, collectionId).map { it.path }.toSet()
-        if (selected) {
-            // Picked by hand while its seasons are off: show it anyway.
-            if (isSeasonBlocked(item)) forcedPhotos = forcedPhotos + item.path
-            if (collectionId in disabledCollections) {
-                disabledCollections = disabledCollections - collectionId
-                excludedPhotos = excludedPhotos + (paths - item.path)
-            } else {
-                excludedPhotos = excludedPhotos - item.path
+    fun isPhotoSelected(item: LibraryItem): Boolean =
+        item.collection !in disabledCollections && item.path !in excludedPhotos
+
+    fun isSelectedIn(item: LibraryItem, @Suppress("UNUSED_PARAMETER") collectionId: String): Boolean = isPhotoSelected(item)
+
+    /** Select / deselect these photos everywhere, then tidy up (fully-off folders -> disabled). */
+    fun setPhotos(library: Library, items: Collection<LibraryItem>, on: Boolean) {
+        val disabled = disabledCollections.toMutableSet()
+        val excluded = excludedPhotos.toMutableSet()
+        val byFolder = library.items.groupBy { it.collection }
+        for (item in items) {
+            if (on) {
+                if (item.collection in disabled) {
+                    // Turning one photo of an off folder on: the folder comes on with only that photo.
+                    disabled -= item.collection
+                    excluded += byFolder[item.collection].orEmpty().map { it.path }
+                }
+                excluded -= item.path
+            } else if (item.collection !in disabled) {
+                excluded += item.path
             }
-        } else {
-            excludedPhotos = excludedPhotos + item.path
-            forcedPhotos = forcedPhotos - item.path
-            if (paths.all { it in excludedPhotos }) setCollection(library, collectionId, false)
         }
+        for ((folder, photos) in byFolder) {
+            if (folder in disabled) excluded -= photos.map { it.path }.toSet()
+            else if (photos.isNotEmpty() && photos.all { it.path in excluded }) {
+                disabled += folder; excluded -= photos.map { it.path }.toSet()
+            }
+        }
+        // Seasons and tag collections aren't switches of their own any more.
+        val folders = byFolder.keys
+        disabledCollections = disabled.filter { it in folders || library.collections.none { c -> c.id == it } }.toSet()
+        excludedPhotos = excluded
     }
 
-    fun isSeasonHidden(item: LibraryItem, library: Library): Boolean {
-        if (!strictSeasons) return false
-        val seasons = library.collections.filter { it.season }.map { it.id }.toSet()
-        val mine = item.memberships.filter { it in seasons }
-        val disabled = disabledCollections
-        return mine.isNotEmpty() && mine.all { it in disabled }
+    /** Collection (or season, or search) on = all its photos selected; off = none of them. */
+    fun setCollection(library: Library, collectionId: String, on: Boolean) =
+        setPhotos(library, itemsIn(library, collectionId, withHidden = true), on)
+
+    /** Everything on (photos in hidden collections stay off), or everything off. */
+    fun setAll(library: Library, on: Boolean) {
+        forcedPhotos = emptySet()
+        excludedPhotos = emptySet()
+        if (!on) { disabledCollections = library.items.map { it.collection }.toSet(); return }
+        disabledCollections = emptySet()
+        val hidden = hiddenCollections
+        if (hidden.isNotEmpty()) setPhotos(library, library.items.filter { it.memberships.any { m -> m in hidden } }, false)
     }
+
+    /**
+     * Before v1.2.31 seasons were switches that could add or hide photos on their own. Turn that
+     * into the per-photo model once, keeping exactly the photos that were showing.
+     */
+    private fun migrateSelection(library: Library) {
+        if (prefs.getBoolean(KEY_SELECTION_V2, false)) return
+        val disabled = disabledCollections
+        val forced = forcedPhotos
+        val strict = strictSeasons
+        val seasons = library.collections.filter { it.season }.map { it.id }.toSet()
+        val excluded = excludedPhotos
+        val showing = library.items.filter { item ->
+            val mySeasons = item.memberships.filter { it in seasons }
+            item.path !in excluded &&
+                !(strict && mySeasons.isNotEmpty() && mySeasons.all { it in disabled } && item.path !in forced) &&
+                item.memberships.any { it !in disabled }
+        }.map { it.path }.toSet()
+        val byFolder = library.items.groupBy { it.collection }
+        val newDisabled = byFolder.filter { (_, ps) -> ps.none { it.path in showing } }.keys
+        val newExcluded = byFolder.filter { it.key !in newDisabled }.values.flatten().map { it.path }.filter { it !in showing }.toSet()
+        saveSet(KEY_DISABLED, newDisabled); saveSet(KEY_EXCLUDED, newExcluded); saveSet(KEY_FORCED, emptySet())
+        prefs.edit().putBoolean(KEY_SELECTION_V2, true).apply()
+    }
+
+    fun setPhotoIn(library: Library, @Suppress("UNUSED_PARAMETER") collectionId: String, item: LibraryItem, selected: Boolean) =
+        setPhotos(library, listOf(item), selected)
+
+    fun isSeasonHidden(@Suppress("UNUSED_PARAMETER") item: LibraryItem, @Suppress("UNUSED_PARAMETER") library: Library): Boolean = false
 
     fun url(library: Library, path: String): String =
         (if (path.startsWith("thumbs/")) library.thumbBase else library.base) + encodePath(path)
 
+    /** Everything that changes which wallpapers are picked (to notice a change made in Settings). */
+    fun prefsSignature(): String = listOf(disabledCollections.sorted(), excludedPhotos.sorted(), forcedPhotos.sorted(),
+        hiddenPhotos.sorted(), hiddenCollections.sorted(), batchSize, minWidth, strictSeasons).joinToString("|").hashCode().toString()
+
     private fun eligible(library: Library): List<LibraryItem> {
-        val disabled = disabledCollections
         val min = minWidth
-        val seasons = library.collections.filter { it.season }.map { it.id }.toSet()
-        val excluded = excludedPhotos + hiddenPhotos
-        val inCollections = library.items.filter { it.path !in excluded && isEnabled(it, disabled, seasons) }
+        val hidden = hiddenPhotos
+        val inCollections = library.items.filter { it.path !in hidden && isPhotoSelected(it) }
         val sized = inCollections.filter { it.visibleWidth >= min }
         // Nothing selected -> nothing to show. Resolution filter too strict -> ignore it.
         return if (sized.isNotEmpty()) sized else inCollections
@@ -576,7 +606,7 @@ object WallpaperLibrary {
         }
     }
 
-    private fun filterKey() = disabledCollections.sorted().joinToString(",") + "|" + minWidth + "|" + strictSeasons
+    private fun filterKey() = disabledCollections.sorted().joinToString(",") + "|" + minWidth
 
     /**
      * Set as wallpaper: these photos (up to [MAX_SET]) become the batch Projectivy gets next,

@@ -28,9 +28,7 @@ object Downloads {
         MenuDialog.Row(R.drawable.ic_download, "Download collection") {
             val items = WallpaperLibrary.itemsIn(library, collectionId)
             if (items.isEmpty()) return@Row
-            val gb = items.sumOf { it.bytes } / 1_000_000_000.0
-            val size = if (gb >= 1) String.format(java.util.Locale.US, "%.1f GB", gb)
-                else "${(items.sumOf { it.bytes } / 1_000_000).coerceAtLeast(1)} MB"
+            val size = sizeText(items.sumOf { it.bytes })
             Popup.show(activity, "Download $name?", "${items.size} photos, about $size.\nSaved to Downloads > $FOLDER > $name.",
                 icon = R.drawable.ic_download, confirm = "Download") {
                 start(activity, library, items, "$FOLDER/$name")

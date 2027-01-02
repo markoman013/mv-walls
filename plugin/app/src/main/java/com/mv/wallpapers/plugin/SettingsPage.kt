@@ -88,7 +88,7 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
             c.connectTimeout = 8000; c.readTimeout = 8000
             if (c.responseCode == 200) {
                 val kb = org.json.JSONObject(c.inputStream.bufferedReader().readText()).optLong("size", -1)
-                if (kb >= 0) repoSize = String.format(java.util.Locale.US, "%.2f GB", kb / 1_048_576.0)
+                if (kb >= 0) repoSize = sizeText(kb * 1024L)
             }
             c.disconnect()
         } catch (_: Exception) {}
@@ -152,18 +152,12 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
                             activity.overridePendingTransition(0, 0)
                         }
                     }
+                } + Choice("Blur on menus", { BlurBar.enabled }, sub = { (if (BlurBar.enabled) "On" else "Off") + " · disable if scrolling stutters · needs Android 12+" }, stay = true) {
+                    // Off by default before Android 12 (no blur there anyway).
+                    BlurBar.enabled = !BlurBar.enabled
+                    (activity as? SettingsActivity)?.setUpBlur()
+                    refreshLists()
                 }
-            }
-        ),
-        Setting(
-            R.drawable.ic_blur,
-            "Blur on menus",
-            { if (BlurBar.enabled) "On · turn off if scrolling stutters" else "Off" },
-            okHint = "Note: needs Android 12 or newer (older shows solid menus)\n\nPress OK to turn on/off.",
-            action = {
-                BlurBar.enabled = !BlurBar.enabled
-                (activity as? SettingsActivity)?.setUpBlur()
-                refreshLists()
             }
         ),
         Setting(
@@ -184,6 +178,21 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
                 }
             }
         ),
+        // The app has no launcher icon, so this is the easy way to remove it (the system asks to confirm).
+        Setting(
+            R.drawable.ic_uninstall,
+            "Uninstall " + activity.getString(R.string.app_name),
+            { "Remove the app from this TV" },
+            okHint = "Press OK, then confirm in the system pop-up.",
+            action = {
+                try {
+                    activity.startActivity(android.content.Intent(android.content.Intent.ACTION_DELETE,
+                        android.net.Uri.parse("package:" + activity.packageName)))
+                } catch (_: Exception) {
+                    Toast.makeText(activity, "Couldn't open the uninstall screen. Use Settings > Apps on the TV.", Toast.LENGTH_LONG).show()
+                }
+            }
+        ),
     )
 
     private fun aboutInfo(): CharSequence {
@@ -193,7 +202,17 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
             val st = t.length; t.append(s)
             t.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, t.length, 0)
         }
-        title("SOURCES & CREDITS")
+        // Library info first, then server info (admin only), then sources and privacy.
+        t.append(libraryInfo())
+        val lib = WallpaperLibrary.load(activity.applicationContext, allowNetwork = false)
+        if (BuildConfig.ADMIN && lib != null) {
+            t.append("\n\n"); title("SERVER INFO"); t.append("   ")
+            Meta.chip(activity, t, Meta.Chip.ADMIN, "Admin")
+            val photos = lib.items.sumOf { it.bytes }
+            t.append("\nPhotos on server: ${sizeText(photos)}\nTotal data on server: ${sizeText(photos + lib.otherBytes)} (10 GB free)" +
+                "\nGitHub repo: ${repoSize ?: "checking…"}")
+        }
+        t.append("\n\n"); title("SOURCES & CREDITS")
         t.append("\nEvery wallpaper comes from a free or public-domain source: Wikimedia Commons photographers, " +
             "NASA, ESA and ESO, and museums like the Met, the National Gallery of Art, SMK and the Rijksmuseum. " +
             "Each photo's source and licence is in its info (Hold OK on a photo).")
@@ -201,15 +220,6 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
         t.append("\nNo accounts, ads or tracking. A suggestion sends the photo, your choice, the app version and TV model. " +
             "Once a day an anonymous check-in (scrambled device ID, app version, TV model) counts installs. " +
             "No IP address is stored.")
-        // Server info: admin only (with the Admin chip).
-        val lib = WallpaperLibrary.load(activity.applicationContext, allowNetwork = false)
-        if (BuildConfig.ADMIN && lib != null) {
-            t.append("\n\n"); title("SERVER INFO"); t.append("   ")
-            Meta.chip(activity, t, Meta.Chip.ADMIN, "Admin")
-            val gb = lib.items.sumOf { it.bytes } / 1_073_741_824.0
-            t.append(String.format(java.util.Locale.US, "\nPhotos on server: %.2f GB (10 GB free)\nGitHub repo: %s",
-                gb, repoSize ?: "checking…"))
-        }
         return t
     }
 
@@ -227,7 +237,9 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
                 val newer = UpdateChecker.check()
                 activity.runOnUiThread {
                     pendingUpdate = newer
-                    updateStatus = if (newer == null) "Current version: v${BuildConfig.VERSION_NAME} · up to date"
+                    val err = UpdateChecker.lastError
+                    updateStatus = if (err != null) "Couldn't check ($err) · press OK to try again"
+                    else if (newer == null) "Current version: v${BuildConfig.VERSION_NAME} · up to date"
                     else "v${newer.version} available · press again to install (current v${BuildConfig.VERSION_NAME})"
                     refreshLists()
                 }
@@ -377,6 +389,10 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
         val input = android.widget.EditText(activity).apply {
             hint = "github_pat_…"
             setSingleLine(true)
+            // A token isn't a word: no suggestions, autocorrect or spell check (a long pasted token
+            // was freezing some keyboards).
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             setTextColor(0xFFE6E0E9.toInt())
             setHintTextColor(0xFF938F99.toInt())
@@ -397,7 +413,11 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
         override fun getItem(position: Int): Any = settings[position]
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val view = convertView ?: activity.layoutInflater.inflate(R.layout.item_option, parent, false)
+            val view = convertView ?: activity.layoutInflater.inflate(R.layout.item_option, parent, false).also {
+                // Settings lists sit a little closer together than menus.
+                val d = it.resources.displayMetrics.density
+                it.setPadding(it.paddingLeft, (7 * d).toInt(), it.paddingRight, (7 * d).toInt())
+            }
             val s = settings[position]
             view.findViewById<ImageView>(R.id.icon).apply {
                 setImageResource(s.icon)
@@ -420,7 +440,11 @@ class SettingsPage(private val activity: Activity, root: View, private val onCha
         override fun getItem(position: Int): Any = items()[position]
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val view = convertView ?: activity.layoutInflater.inflate(R.layout.item_option, parent, false)
+            val view = convertView ?: activity.layoutInflater.inflate(R.layout.item_option, parent, false).also {
+                // Settings lists sit a little closer together than menus.
+                val d = it.resources.displayMetrics.density
+                it.setPadding(it.paddingLeft, (7 * d).toInt(), it.paddingRight, (7 * d).toInt())
+            }
             val c = items()[position]
             view.findViewById<ImageView>(R.id.icon).apply {
                 setImageResource(if (c.icon != 0) c.icon else if (c.isCurrent()) R.drawable.radio_on else R.drawable.radio_off)

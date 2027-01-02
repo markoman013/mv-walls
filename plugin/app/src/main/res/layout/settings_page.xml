@@ -17,7 +17,7 @@
         android:layout_height="match_parent"
         android:layout_weight="0.46"
         android:divider="@null"
-        android:dividerHeight="6dp"
+        android:dividerHeight="2dp"
         android:listSelector="@drawable/row_selector"
         android:paddingRight="14dp"
         android:scrollbars="none" />
@@ -62,7 +62,7 @@
             android:layout_weight="1"
             android:layout_marginTop="14dp"
             android:divider="@null"
-            android:dividerHeight="6dp"
+            android:dividerHeight="2dp"
             android:listSelector="@drawable/row_selector"
             android:paddingRight="14dp"
             android:scrollbars="none" />

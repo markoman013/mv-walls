@@ -55,16 +55,16 @@
             android:orientation="horizontal">
 
             <Button
-                android:id="@+id/tabCollections"
-                style="@style/MVTab"
-                android:drawableLeft="@drawable/ic_tab_collections"
-                android:text="Collections" />
-
-            <Button
                 android:id="@+id/search"
                 style="@style/MVTab"
                 android:drawableLeft="@drawable/ic_tab_search"
                 android:text="Search" />
+
+            <Button
+                android:id="@+id/tabCollections"
+                style="@style/MVTab"
+                android:drawableLeft="@drawable/ic_tab_collections"
+                android:text="Collections" />
 
             <Button
                 android:id="@+id/settings"

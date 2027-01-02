@@ -74,10 +74,21 @@ object Popup {
         no.setOnKeyListener(keys)
         // The keyboard's Search / Enter key presses the confirm button.
         // The keyboard closes first, then the pop-up does its job.
-        input?.setOnEditorActionListener { v, _, _ ->
-            (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
-                .hideSoftInputFromWindow(v.windowToken, 0)
-            yes.performClick(); true
+        // Only for a real Done/Search/Go or a finished Enter press: remote keyboards (e.g. phone apps that
+        // type into the TV) can send other editor events while text is coming in, and closing the keyboard
+        // in the middle of that could leave the TV's input stuck.
+        input?.setOnEditorActionListener { v, actionId, event ->
+            val ime = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+                actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO
+            val enterUp = event?.keyCode == android.view.KeyEvent.KEYCODE_ENTER && event.action == android.view.KeyEvent.ACTION_UP
+            if (!ime && !enterUp) return@setOnEditorActionListener event?.keyCode == android.view.KeyEvent.KEYCODE_ENTER
+            v.post {
+                (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                    .hideSoftInputFromWindow(v.windowToken, 0)
+                yes.performClick()
+            }
+            true
         }
         input?.setOnKeyListener { _, keyCode, event ->
             if (event.action == android.view.KeyEvent.ACTION_DOWN && keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -85,6 +96,12 @@ object Popup {
             } else false
         }
         val overlay = Overlay.center(activity, panel)
+        // With a text field: sit near the top, so the field stays above the TV keyboard.
+        if (input != null) (panel.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { lp ->
+            lp.gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+            lp.topMargin = (40 * activity.resources.displayMetrics.density).toInt()
+            panel.layoutParams = lp
+        }
         yes.setOnClickListener { overlay.close { onConfirm() } }
         no.setOnClickListener { overlay.close() }
         // Safe default: a text field gets focus first; a delete starts on Cancel.

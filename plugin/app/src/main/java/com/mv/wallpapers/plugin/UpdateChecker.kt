@@ -24,7 +24,11 @@ object UpdateChecker {
     data class Update(val version: String, val apkUrl: String, val fileName: String, val bytes: Long)
 
     /** Returns the newer release, or null if up to date / offline. Call off the main thread. */
+    /** Why the last check failed (null = it worked). Shown instead of a false "up to date". */
+    @Volatile var lastError: String? = null
+
     fun check(): Update? {
+        lastError = null
         return try {
             val connection = URL(LATEST).openConnection() as HttpURLConnection
             val body = try {
@@ -32,8 +36,15 @@ object UpdateChecker {
                 connection.readTimeout = 15_000
                 connection.useCaches = false
                 connection.setRequestProperty("Accept", "application/vnd.github+json")
-                if (BuildConfig.ADMIN) connection.setRequestProperty("Authorization", "Bearer " + (GitHubApi.token ?: return null))
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+                if (BuildConfig.ADMIN) connection.setRequestProperty("Authorization", "Bearer " +
+                    (GitHubApi.token ?: run { lastError = "no GitHub token added"; return null }))
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    lastError = when (connection.responseCode) {
+                        401 -> "token not accepted, check it was pasted fully"
+                        403, 404 -> "token can't see mv-walls-admin, give it access to that repo"
+                        else -> "GitHub answered ${connection.responseCode}"
+                    }; return null
+                }
                 connection.inputStream.bufferedReader().use { it.readText() }
             } finally {
                 connection.disconnect()
@@ -55,6 +66,7 @@ object UpdateChecker {
             }
             null
         } catch (e: Exception) {
+            lastError = "no connection to GitHub"
             null
         }
     }

@@ -143,3 +143,8 @@ object Meta {
     fun checkIcon(item: LibraryItem, collectionId: String): Int =
         if (WallpaperLibrary.isSelectedIn(item, collectionId)) R.drawable.check_full else R.drawable.check_off
 }
+
+/** Sizes everywhere: MB below 1 GB, GB (two decimals) from 1 GB up. */
+fun sizeText(bytes: Long): String =
+    if (bytes >= 1_073_741_824L) String.format(java.util.Locale.US, "%.2f GB", bytes / 1_073_741_824.0)
+    else "${(bytes / 1_048_576L).coerceAtLeast(1)} MB"
