@@ -1,0 +1,91 @@
+name: Build MV Walls (public app)
+
+# Builds the public app from plugin/ (edition "public": no GitHub editing, Suggest changes instead)
+# whenever plugin/ changes here, and publishes it as a release of this repo. The code is copied over
+# from the private mv-walls-admin repo only after it has been tested in the admin app.
+
+on:
+  push:
+    branches: [main]
+    paths: ["plugin/**", ".github/workflows/public-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: public-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: plugin
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The public version is the exact version of the admin build the code came from (admin 1.2.9 → public
+          # 1.2.9): plugin/public-version is set when the code is copied over from mv-walls-admin.
+          VERSION_NAME="$(tr -d ' \n' < public-version)"
+          if gh release view "v$VERSION_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release v$VERSION_NAME already exists: set plugin/public-version to the admin version."; exit 1
+          fi
+          VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          bash ./gradlew :app:assembleRelease -Pedition=public \
+            -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
+
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MV_PUBLIC_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MV_PUBLIC_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::MV_PUBLIC_KEYSTORE_BASE64 / MV_PUBLIC_KEYSTORE_PASSWORD secrets missing. Not publishing."
+            exit 1
+          fi
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          OUT="$RUNNER_TEMP/MV-Walls-v$VERSION_NAME.apk"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/public.keystore"
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/public.keystore" --ks-key-alias mvwalls \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+            --out "$OUT" app/build/outputs/apk/release/app-release-unsigned.apk
+          rm -f "$RUNNER_TEMP/public.keystore"
+          "$APKSIGNER" verify "$OUT"
+          echo "APK=$OUT" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Download **MV-Walls-v$VERSION_NAME.apk** below and install it on your Google TV / Android TV (see the README), or update from the app itself (Settings → Check for updates).
+
+          Build: $VERSION_CODE"
+          # GitHub's API sometimes answers 500: retry, and if the release got created anyway, just attach the APK.
+          for i in 1 2 3 4 5; do
+            if gh release view "v$VERSION_NAME" >/dev/null 2>&1; then
+              gh release upload "v$VERSION_NAME" "$APK" --clobber && exit 0
+            elif gh release create "v$VERSION_NAME" "$APK" --target "$GITHUB_SHA" --latest \
+                --title "MV Walls $VERSION_NAME" --notes "$NOTES"; then
+              exit 0
+            fi
+            echo "Attempt $i failed; retrying in $((i * 20)) s"; sleep $((i * 20))
+          done
+          exit 1

@@ -1,0 +1,81 @@
+name: Back up repo to Cloudflare R2
+
+# After every change, a full copy of this repo (all files and history, as one git bundle) plus its
+# issues and the newest app release go to Cloudflare R2, outside GitHub, in case GitHub ever
+# becomes unavailable. They go to the PRIVATE bucket mv-backups (no public r2.dev link), one folder
+# per repo; the 7 newest are kept. To restore: download the .tar from the R2 dashboard
+# (bucket mv-backups, folder <repo>/), unpack it and run: git clone <repo>.bundle <folder>
+
+on:
+  push:
+    branches: [main]
+  # Commits made by workflows don't fire "push", so also run after those workflows finish.
+  workflow_run:
+    workflows: ["Process wallpapers", "Build credits", "Fetch art candidates", "Build MV Walls (public app)", "Build MV Walls ADMIN"]
+    types: [completed]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: true
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2: ${{ secrets.BACKUP_R2_ENDPOINT }}
+      GH_TOKEN: ${{ github.token }}
+      KEEP: "7"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Make the backup
+        id: make
+        run: |
+          set -e
+          if [ -z "$R2" ] || [ -z "$AWS_ACCESS_KEY_ID" ]; then
+            echo "::warning::No backup made: add BACKUP_R2_ACCESS_KEY_ID, BACKUP_R2_SECRET_ACCESS_KEY and BACKUP_R2_ENDPOINT to this repo's secrets."
+            echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          REPO="${GITHUB_REPOSITORY#*/}"
+          # Every branch under its own name, so a plain clone of the backup gets them all.
+          git fetch -q --update-head-ok origin '+refs/heads/*:refs/heads/*'
+          gh issue list -R "$GITHUB_REPOSITORY" --state all --limit 5000 \
+            --json number,title,state,labels,body,comments,createdAt,closedAt > issues.json \
+            || { echo "[]" > issues.json; echo "::warning::The issues couldn't be read, so they're not in this backup."; }
+          # Code + issues + release: a change in any of them makes a new backup.
+          REL=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          SHA=$( (git for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags; cat issues.json; echo "$REL") | sha256sum | cut -c1-10)
+          DEST="s3://mv-backups/$REPO"
+          if aws s3 ls "$DEST/" --endpoint-url "$R2" | grep -q "$SHA"; then
+            echo "Nothing changed since the last backup ($SHA)." | tee -a "$GITHUB_STEP_SUMMARY"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          NAME="$(date -u +%Y-%m-%d_%H%M)_$SHA"
+          mkdir -p "out/$NAME"
+          git bundle create "out/$NAME/$REPO.bundle" --all
+          mv issues.json "out/$NAME/issues.json"
+          gh release download -R "$GITHUB_REPOSITORY" --pattern "*.apk" -D "out/$NAME" 2>/dev/null || true
+          (cd out && tar -cf "$NAME.tar" "$NAME")
+          aws s3 cp "out/$NAME.tar" "$DEST/$NAME.tar" --endpoint-url "$R2" --only-show-errors
+          echo "Backed up $REPO ($SHA): $(du -h "out/$NAME.tar" | cut -f1) -> mv-backups/$REPO/$NAME.tar" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the newest ${{ env.KEEP }}
+        if: steps.make.outputs.skip != '1'
+        run: |
+          REPO="${GITHUB_REPOSITORY#*/}"
+          aws s3 ls "s3://mv-backups/$REPO/" --endpoint-url "$R2" | awk '{print $4}' | grep '\.tar$' | sort -r \
+            | tail -n +$((KEEP + 1)) | while read -r f; do
+              aws s3 rm "s3://mv-backups/$REPO/$f" --endpoint-url "$R2" --only-show-errors && echo "removed old $f"
+            done
