@@ -271,13 +271,20 @@ class SettingsActivity : Activity() {
             if (q.isEmpty()) return@show
             lastSearch = q
             val lib = library ?: return@show
-            if (WallpaperLibrary.itemsIn(lib, Search.PREFIX + q).isEmpty()) {
-                Toast.makeText(this, "Nothing found for \"$q\"", Toast.LENGTH_LONG).show()
-                return@show
-            }
-            if (openCollectionId != null) closeCollection()
-            if (currentTab != Tab.COLLECTIONS) showTab(Tab.COLLECTIONS)
-            openCollection(Search.PREFIX + q)
+            // Search in the background; the screen opens when the results are ready.
+            Thread {
+                val found = Search.run(lib, q).isNotEmpty()
+                runOnUiThread {
+                    if (isFinishing || library !== lib) return@runOnUiThread
+                    if (!found) {
+                        Toast.makeText(this, "Nothing found for \"$q\"", Toast.LENGTH_LONG).show()
+                        return@runOnUiThread
+                    }
+                    if (openCollectionId != null) closeCollection()
+                    if (currentTab != Tab.COLLECTIONS) showTab(Tab.COLLECTIONS)
+                    openCollection(Search.PREFIX + q)
+                }
+            }.start()
         }
     }
 
@@ -347,6 +354,8 @@ class SettingsActivity : Activity() {
 
     private fun applyLibrary(lib: Library?) {
         library = lib
+        // Build the search index in the background, so the first search is quick too.
+        if (lib != null) Thread { Search.warm(lib) }.start()
         if (lib != null && lib.collections.isNotEmpty()) collections = sortCollections(lib)
         // First fill: keep the cards hidden until they've settled (the seasons row flashed mid-screen).
         val first = !shownOnce && lib != null && collections.isNotEmpty()

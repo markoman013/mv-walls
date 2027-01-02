@@ -31,15 +31,44 @@ object Search {
         return prev[b.length] <= allowed
     }
 
-    private var cacheKey: Pair<Library, String>? = null
-    private var cache: List<LibraryItem> = emptyList()
+    /** Word index, built once per library: every unique word and the photos it appears in. */
+    private class Index(library: Library) {
+        val items = library.items
+        val title = HashMap<String, java.util.BitSet>()   // words in titles
+        val other = HashMap<String, java.util.BitSet>()   // authors, collections, tags, seasons
+        val vocab: List<String>
+
+        init {
+            val names = library.collections.associate { it.id to it.name }
+            items.forEachIndexed { n, item ->
+                for (w in words(item.title)) title.getOrPut(w) { java.util.BitSet() }.set(n)
+                for (w in words(item.author.orEmpty()) + item.memberships.flatMap { words(names[it] ?: it) })
+                    other.getOrPut(w) { java.util.BitSet() }.set(n)
+            }
+            vocab = (title.keys + other.keys).distinct()
+        }
+    }
+
+    @Volatile private var index: Pair<Library, Index>? = null
+
+    private fun indexFor(library: Library): Index {
+        index?.let { if (it.first === library) return it.second }
+        return Index(library).also { index = library to it }
+    }
+
+    /** Build the index ahead of time (called in the background when the library loads). */
+    fun warm(library: Library) { indexFor(library) }
+
+    @Volatile private var cacheKey: Pair<Library, String>? = null
+    @Volatile private var cache: List<LibraryItem> = emptyList()
 
     /** Matching photos, best first (cached: the page asks many times per refresh). */
+    @Synchronized
     fun run(library: Library, query: String): List<LibraryItem> {
-        val key = library to query
-        if (cacheKey === null || cacheKey!!.first !== library || cacheKey!!.second != query) {
+        val key = cacheKey
+        if (key == null || key.first !== library || key.second != query) {
             cache = search(library, query)
-            cacheKey = key
+            cacheKey = library to query
         }
         return cache
     }
@@ -47,21 +76,31 @@ object Search {
     private fun search(library: Library, query: String): List<LibraryItem> {
         val q = words(query)
         if (q.isEmpty()) return emptyList()
-        val names = library.collections.associate { it.id to it.name }
-        return library.items.mapNotNull { item ->
-            val title = words(item.title)
-            val other = words(item.author.orEmpty()) + item.memberships.flatMap { words(names[it] ?: it) }
-            var score = 0
-            for (w in q) {
-                score += when {
-                    title.any { it == w } -> 4
-                    title.any { it.startsWith(w) } -> 3
-                    other.any { it.startsWith(w) } -> 2
-                    (title + other).any { close(w, it) } -> 1
-                    else -> return@mapNotNull null
-                }
+        val ix = indexFor(library)
+        val total = IntArray(ix.items.size)
+        var alive: java.util.BitSet? = null
+        for (w in q) {
+            // Best score per photo for this word: 4 exact title word, 3 title word starts with it,
+            // 2 author/collection/tag starts with it, 1 close spelling (typo).
+            val score = IntArray(ix.items.size)
+            fun mark(bits: java.util.BitSet?, v: Int) {
+                if (bits == null) return
+                var n = bits.nextSetBit(0)
+                while (n >= 0) { if (score[n] < v) score[n] = v; n = bits.nextSetBit(n + 1) }
             }
-            item to score
-        }.sortedWith(compareByDescending<Pair<LibraryItem, Int>> { it.second }.thenBy { it.first.title }).map { it.first }
+            mark(ix.title[w], 4)
+            for (word in ix.vocab) {
+                if (word.startsWith(w)) { mark(ix.title[word], 3); mark(ix.other[word], 2) }
+                else if (close(w, word)) { mark(ix.title[word], 1); mark(ix.other[word], 1) }
+            }
+            val hit = java.util.BitSet(ix.items.size)
+            for (n in score.indices) if (score[n] > 0) { hit.set(n); total[n] += score[n] }
+            alive = alive?.apply { and(hit) } ?: hit
+        }
+        val found = alive ?: return emptyList()
+        val out = ArrayList<Int>()
+        var n = found.nextSetBit(0)
+        while (n >= 0) { out += n; n = found.nextSetBit(n + 1) }
+        return out.sortedWith(compareByDescending<Int> { total[it] }.thenBy { ix.items[it].title }).map { ix.items[it] }
     }
 }
