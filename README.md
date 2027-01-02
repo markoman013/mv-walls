@@ -19,6 +19,7 @@ each hour automatically.
 - **App navigation:** **OK** opens a collection or shows a photo full screen. **Hold OK** opens options. 
 - **Select:** cycles **all → none → custom**. Custom remembers your own picks. Deselected photos never show.
 - **Show:** filters by selected or not selected. **Sort** orders by newest or by name.
+- **Search:** the first tab at the top. Finds photos by title, author, collection or season (small typos are fine) and opens them like a collection.
 - **Slideshow:** when selected on main screen, plays a slideshow of all photos, when selected within collection, plays a slideshow of that collection only. 
 - **Suggestions & bugs:** open a photo → Suggest changes to fix collections, seasons or cropping, report an image issue, or report a bug. Each one opens or adds to a GitHub issue in this repo. No personal info is sent.
 - **Suggest changes** (Hold OK on a photo): you can suggest certain changes from within the app, like changing a collection or season of a photo. Tick the collection and season a photo should be in, and press Send. Every suggestion is reviewed by hand. 
@@ -50,7 +51,7 @@ The app is tested on the Google TV Streamer and the Google Chromecast with Googl
    - **Monet:** Settings → Backgrounds → Plugins, pick **MV Walls**. Monet's **Refresh** button pulls a new batch right away, instead of waiting for the full hour. Monet also lets you choose whether to shuffle (the pulled batch) or to show it in order. 
    - **AT4K:** Talked to the dev, hoping for implementation of plugins soon!
 
-The app has no icon of its own so it doesn't show in the launcher or Android settings app list. You can only open it from your launcher's wallpaper settings.
+The app has no icon of its own so it doesn't show in the launcher or Android settings app list. You can only open it from your launcher's wallpaper settings. To remove it, use **Settings → Uninstall MV Walls** inside the app.
 
 ## Credits
 
